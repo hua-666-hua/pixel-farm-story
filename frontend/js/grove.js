@@ -1,54 +1,68 @@
-// ===== 小树林（M25）：树/采集物/掉落实体、树干碰撞、拾取与种树交互 =====
-import { TILE, getMap, inGroveArea, tileAt, T } from "./world.js";
+// ===== 树林/农场林角（M25/M26）：树/采集物/掉落实体、碰撞、拾取与种树交互 =====
+// 树实体带 map 字段（"grove"=树林 / "farm"=农场林角，旧存档缺省按 "grove"），
+// 生命周期/掉落逻辑后端共用一套；本模块负责两块区域的碰撞、拾取与种树交互，
+// 另承载 farm 地图空白装饰（farm_deco）的碰撞数据。
+import { TILE, getMap, inGroveArea, inFarmGroveArea, tileAt, T } from "./world.js";
 import { player } from "./player.js";
 import { grovePickup, grovePlant } from "./api.js";
 import { HOTBAR, farm, itemCount, setInventory, updateHotbarFor } from "./farm.js";
 import { toast } from "./ui.js";
 
 export const grove = {
-  trees: [],   // [{id,x,y,stage,sapling_stage,days_in_stage,life_left}]
-  forage: [],  // [{id,x,y,item}]
-  drops: [],   // [{id,x,y,item}]
+  trees: [],   // [{id,map,x,y,stage,sapling_stage,days_in_stage,life_left}]
+  forage: [],  // [{id,x,y,item}]（只在树林）
+  drops: [],   // [{id,map,x,y,item}]
+  deco: [],    // 农场装饰 [{x,y,kind}]（kind: bush|stone|flower|tree）
   names: {},   // item_id -> 显示名（来自 config grove）
 };
 
 // 存档 → 本地实体（applySave 时调用）
 export function setGroveFromSave(maps, names) {
   const g = (maps && maps.grove) || {};
-  grove.trees = (g.trees || []).map((t) => ({ ...t }));
-  grove.forage = (g.forage || []).map((f) => ({ ...f }));
-  grove.drops = (g.drops || []).map((d) => ({ ...d }));
+  grove.trees = (g.trees || []).map((t) => ({ ...t, map: t.map || "grove" }));
+  grove.forage = (g.forage || []).map((f) => ({ ...f, map: "grove" }));
+  grove.drops = (g.drops || []).map((d) => ({ ...d, map: d.map || "grove" }));
+  grove.deco = ((maps && maps.farm_deco) || {}).items || [];
   if (names) grove.names = names;
 }
 
-// 服务端响应（plant/pickup/sleep 均回传 grove）→ 覆盖本地
+// 服务端响应（plant/pickup/sleep 均回传 grove）→ 覆盖本地（装饰不参与结算，不动）
 export function applyGrove(g) {
   if (!g) return;
-  grove.trees = (g.trees || []).map((t) => ({ ...t }));
-  grove.forage = (g.forage || []).map((f) => ({ ...f }));
-  grove.drops = (g.drops || []).map((d) => ({ ...d }));
+  grove.trees = (g.trees || []).map((t) => ({ ...t, map: t.map || "grove" }));
+  grove.forage = (g.forage || []).map((f) => ({ ...f, map: "grove" }));
+  grove.drops = (g.drops || []).map((d) => ({ ...d, map: d.map || "grove" }));
 }
 
-// 树干占格：树实体所在格视为实心（与 tile 碰撞同一套点检测）
-const trunkTiles = new Set();
-function rebuildTrunks() {
-  trunkTiles.clear();
-  for (const t of grove.trees) trunkTiles.add(`${t.x},${t.y}`);
+// ===== 碰撞：树干占格 + 农场装饰占格（与 tile 碰撞同一套点检测）=====
+const solidByMap = new Map(); // map 名 → 占格 Set（树干 + 装饰）
+function rebuildSolids() {
+  solidByMap.clear();
+  const add = (mapName, x, y) => {
+    if (!solidByMap.has(mapName)) solidByMap.set(mapName, new Set());
+    solidByMap.get(mapName).add(`${x},${y}`);
+  };
+  for (const t of grove.trees) add(t.map, t.x, t.y);
+  for (const d of grove.deco) {
+    if (d.kind !== "flower") add("farm", d.x, d.y); // 花丛仅视觉，不挡路
+  }
 }
 
-// player.js 碰撞检测调用：像素点是否落在树干格（仅 grove 地图）
-export function trunkSolidAt(mapName, px, py) {
-  if (mapName !== "grove" || !grove.trees.length) return false;
-  rebuildTrunks();
-  return trunkTiles.has(`${Math.floor(px / TILE)},${Math.floor(py / TILE)}`);
+// player.js 碰撞检测调用：像素点是否落在树干/装饰占格
+export function obstacleSolidAt(mapName, px, py) {
+  if (!grove.trees.length && !grove.deco.length) return false;
+  rebuildSolids();
+  return (solidByMap.get(mapName) || new Set()).has(
+    `${Math.floor(px / TILE)},${Math.floor(py / TILE)}`);
 }
 
 function nearestPickable() {
-  // 可拾取实体：采集物 + 落地物，靠近（距离 < 44px）取最近一个
+  // 可拾取实体：本地图内的采集物 + 落地物，靠近（距离 < 44px）取最近一个
   let best = null;
   let bestD = 44;
   for (const kind of ["forage", "drops"]) {
     for (const e of grove[kind]) {
+      if ((e.map || "grove") !== player.map) continue;
       const cx = e.x * TILE + TILE / 2;
       const cy = e.y * TILE + TILE / 2;
       const d = Math.hypot(player.x - cx, player.y - cy);
@@ -58,26 +72,39 @@ function nearestPickable() {
   return best;
 }
 
-// 种树条件：手持树种 + 面向格是树林区域内无实体占用的草地格
+// 种树条件：手持树种 + 面向格在当前地图的种树区域（树林/农场林角）内，
+// 且是无实体占用的草地格
 export function plantTarget() {
+  if (player.map !== "grove" && player.map !== "farm") return null;
   const held = HOTBAR[farm.toolIndex];
   if (!held || held.id !== "tree_seed") return null;
   const col = Math.floor(player.x / TILE)
     + { up: 0, down: 0, left: -1, right: 1 }[player.facing];
   const row = Math.floor(player.y / TILE)
     + { up: -1, down: 1, left: 0, right: 0 }[player.facing];
-  if (!inGroveArea(col, row)) return null;
-  if (tileAt(getMap("grove"), col, row) !== T.GRASS) return null;
-  const occupied = grove.trees.some((t) => t.x === col && t.y === row)
+  const inArea = player.map === "grove" ? inGroveArea(col, row) : inFarmGroveArea(col, row);
+  if (!inArea) return null;
+  if (tileAt(getMap(player.map), col, row) !== T.GRASS) return null;
+  const occupied = grove.trees.some((t) => (t.map || "grove") === player.map
+      && t.x === col && t.y === row)
     || grove.forage.some((f) => f.x === col && f.y === row)
-    || grove.drops.some((d) => d.x === col && d.y === row);
+    || grove.drops.some((d) => (d.map || "grove") === player.map
+      && d.x === col && d.y === row);
   if (occupied) return null;
   return { col, row };
 }
 
-// E 键动作（grove 地图）：拾取 > 种树；无目标时给出提示
+// 当前是否 grove 可交互（拾取/种树）：main.js handleE 与 tryGroveAction 共用判定
+export function groveActionKind() {
+  if (player.map !== "grove" && player.map !== "farm") return null;
+  if (nearestPickable()) return "pickup";
+  if (plantTarget()) return "plant";
+  return null;
+}
+
+// E 键动作（grove/farm 地图）：拾取 > 种树
 export async function tryGroveAction() {
-  if (player.map !== "grove") return;
+  if (player.map !== "grove" && player.map !== "farm") return;
   const pick = nearestPickable();
   if (pick) {
     try {
@@ -106,5 +133,7 @@ export async function tryGroveAction() {
     }
     return;
   }
-  if (itemCount("tree_seed") > 0) toast("这里不能种树（要种在树林内的空草地上）");
+  if (player.map === "grove" && itemCount("tree_seed") > 0) {
+    toast("这里不能种树（要种在树林内的空草地上）");
+  }
 }

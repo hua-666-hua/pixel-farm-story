@@ -158,6 +158,9 @@ export const FARM_AREA = { x1: 2, y1: 2, x2: 17, y2: 9 };
 // 树林区域（与后端 grove.area 一致；树/采集物/种树都限制在此范围内）
 export const GROVE_AREA = { x1: 4, y1: 3, x2: 25, y2: 16 };
 
+// 农场林角（与后端 grove.farm_grove.area 一致；手持树种可在此空草地种树）
+export const FARM_GROVE_AREA = { x1: 24, y1: 12, x2: 30, y2: 17 };
+
 // 农舍门口（睡觉交互点，农舍 cols 30..33 / rows 4..7，门前 row 8）
 export const HOUSE_DOOR = { map: "farm", x: 31 * TILE + 16, y: 8 * TILE + 16 };
 
@@ -169,6 +172,11 @@ export function inFarmArea(col, row) {
 export function inGroveArea(col, row) {
   return col >= GROVE_AREA.x1 && col <= GROVE_AREA.x2
     && row >= GROVE_AREA.y1 && row <= GROVE_AREA.y2;
+}
+
+export function inFarmGroveArea(col, row) {
+  return col >= FARM_GROVE_AREA.x1 && col <= FARM_GROVE_AREA.x2
+    && row >= FARM_GROVE_AREA.y1 && row <= FARM_GROVE_AREA.y2;
 }
 
 // 切换入口格中心像素坐标

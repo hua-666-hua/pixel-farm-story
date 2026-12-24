@@ -412,10 +412,10 @@
 |------|------|
 | 方法 | `POST` |
 | 路径 | `/api/grove/plant` |
-| 功能 | 手持树种在树林种下新树苗：校验目标在 `grove.area` 内、格未被树/采集物/掉落物占用、背包 `tree_seed` ≥1 → 消耗 1 个树种，生成树苗（stage=sapling, sapling_stage=0） |
-| 请求参数 | `{"x": 12, "y": 8}`（树林区域内的 tile 坐标） |
-| 返回示例 | `{"grove": {…树林全量状态}, "inventory": [……]}` |
-| 错误码 | `401`；`409` 目标不在树林区域内 / 该位置已被占用 / 树种不足 |
+| 功能 | 手持树种在可种树区域种下新树苗（M26：树林 `grove.area` 或农场林角 `grove.farm_grove.area`）：校验目标在任一区域内、该地图格未被树/采集物/掉落物占用、背包 `tree_seed` ≥1 → 消耗 1 个树种，生成树苗（stage=sapling, sapling_stage=0；种在农场林角的树 `map="farm"`，与树林树共用同一套生命周期/掉落逻辑） |
+| 请求参数 | `{"x": 12, "y": 8}`（任一可种树区域内的 tile 坐标） |
+| 返回示例 | `{"grove": {…树林全量状态（含农场林角树）}, "inventory": [……]}` |
+| 错误码 | `401`；`409` 目标不在可种树区域（树林/农场林角）/ 该位置已被占用 / 树种不足 |
 
 ### 3.14 树林拾取（M25）
 
@@ -423,23 +423,25 @@
 |------|------|
 | 方法 | `POST` |
 | 路径 | `/api/grove/pickup` |
-| 功能 | 拾取树林内实体进背包：`kind=forage`（每日采集物：向日葵/木材/石头）或 `kind=drops`（落地树种/枯树掉落的木材）；树种堆叠上限 20（超出 409） |
+| 功能 | 拾取落地实体进背包（M26：不限定地图，按实体 `map` 字段在树林或农场拾取）：`kind=forage`（每日采集物，只在树林：向日葵/木材/石头）或 `kind=drops`（落地树种/枯树掉落的木材）；树种堆叠上限 20（超出 409） |
 | 请求参数 | `{"kind": "forage", "id": 12}`（实体 id，来自 grove 状态） |
 | 返回示例 | `{"grove": {…}, "inventory": [……], "picked": {"item": "sunflower", "x": 17, "y": 14}}` |
 | 错误码 | `401`；`409` 该物品已不在了 / 树种已达堆叠上限（20）；`422` kind 非法 |
 
 ### 3.15 小树林数据与规则（M25）
 
-- **配置**（`game_config.json` 的 `grove` 段，经 `/api/world/config` 下发）：区域 `area`（x1..x2=4..25, y1..y2=3..16）、树苗 `sapling`（每 2 天长一档共 3 档，绘制缩放 0.35/0.45/0.55）、成年树存活天数 `grown_life_days`（8~12，每棵创建时随机）、老树 `old_days`=2、枯萎 `withered_days`=1、树种掉落 `seed_drop`（25% 概率、5×5 邻域、每天全树林上限 3）、树种 `tree_seed`（item_id=`tree_seed`，堆叠上限 20）、采集物 `forage`（每天随机 6~8 个：向日葵 15 金/木材 8 金/石头 6 金）。
-- **存档字段**（`save.maps.grove`，JSON 列；旧存档缺失时 GET /api/save 自动按初始布局随机生成并落库：成年树 6~8 棵 + 树苗 4~6 棵，树间切比雪夫距离 ≥2）：
+- **配置**（`game_config.json` 的 `grove` 段，经 `/api/world/config` 下发）：区域 `area`（x1..x2=4..25, y1..y2=3..16）、树苗 `sapling`（每 2 天长一档共 3 档，绘制缩放 0.35/0.45/0.55）、成年树存活天数 `grown_life_days`（8~12，每棵创建时随机）、老树 `old_days`=2、枯萎 `withered_days`=1、树种掉落 `seed_drop`（25% 概率、5×5 邻域、每天全局限 3）、树种 `tree_seed`（item_id=`tree_seed`，堆叠上限 20）、采集物 `forage`（每天随机 6~8 个：向日葵 15 金/木材 8 金/石头 6 金）。
+- **农场林角（M26）**：`grove.farm_grove` = `{map: "farm", area: x1..x2=24..30, y1..y2=12..17}`。手持树种在农场该区域内的空草地也可按 E 种树；农场树实体 `map="farm"` 与树林树存于同一 `save.maps.grove.trees`，生命周期/掉木材/掉树种/新苗补位逻辑完全一致（掉落与补位均发生在树所在区域内），树干碰撞与树冠遮挡表现一致。
+- **农场空白装饰（M26）**：`save.maps.farm_deco`（旧存档缺失时 GET /api/save 按 `grove.farm_deco` 配置随机生成并落库）：`{"items": [{"x","y","kind": "bush|stone|flower|tree"}]}`，灌木/石块/成年树占格碰撞、花丛仅视觉；生成时避开主路、农舍门口、农田区边缘、农场林角（blocked 矩形见 config），装饰不可交互、不参与结算。
+- **存档字段**（`save.maps.grove`，JSON 列；旧存档缺失时 GET /api/save 自动按初始布局随机生成并落库：成年树 6~8 棵 + 树苗 4~6 棵，树间切比雪夫距离 ≥2；旧存档树实体无 `map` 字段按 `"grove"` 处理）：
 
 ```json
 {
   "next_id": 3,
-  "trees":  [{"id": 1, "x": 10, "y": 6, "stage": "sapling|grown|old|withered",
+  "trees":  [{"id": 1, "map": "grove|farm", "x": 10, "y": 6, "stage": "sapling|grown|old|withered",
               "sapling_stage": 0, "days_in_stage": 0, "life_left": 10}],
   "forage": [{"id": 2, "x": 8, "y": 5, "item": "sunflower|wood|stone"}],
-  "drops":  [{"id": 3, "x": 11, "y": 7, "item": "tree_seed|wood"}]
+  "drops":  [{"id": 3, "map": "grove|farm", "x": 11, "y": 7, "item": "tree_seed|wood"}]
 }
 ```
 

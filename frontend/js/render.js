@@ -91,6 +91,7 @@ export function draw(ctx, map, night) {
   drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow);
   drawFacingHighlight(ctx, map);
   drawGroveGround(ctx, map);
+  drawFarmDeco(ctx, map);
   drawNPCs(ctx, map);
   drawTrees(ctx, map, true); // 树层（人物脚下方的一半：树画在人物之后）
   drawPlayer(ctx);
@@ -117,11 +118,19 @@ function collectTrees(map) {
       }
     }
   }
-  if (map.name === "grove") {
+  if (map.name === "grove" || map.name === "farm") {
     const scales = [0.35, 0.45, 0.55]; // 树苗三档（config grove.sapling.scales）
     for (const t of grove.trees) {
+      if ((t.map || "grove") !== map.name) continue; // 树实体按所属地图绘制（M26 农场林角）
       const scale = t.stage === "sapling" ? (scales[t.sapling_stage] || 0.45) : 1;
       list.push({ col: t.x, row: t.y, stage: t.stage, scale, base: (t.y + 1) * TILE });
+    }
+    if (map.name === "farm") {
+      for (const d of grove.deco) { // 农场装饰树（静态成年树，随存档持久化）
+        if (d.kind === "tree") {
+          list.push({ col: d.x, row: d.y, stage: "grown", scale: 1, base: (d.y + 1) * TILE });
+        }
+      }
     }
   }
   list.sort((a, b) => a.base - b.base || a.col - b.col);
@@ -212,20 +221,58 @@ function drawForageIcon(ctx, item, cx, cy) {
 }
 
 function drawGroveGround(ctx, map) {
-  if (map.name !== "grove") return;
-  for (const f of grove.forage) drawForageIcon(ctx, f.item, f.x * TILE + TILE / 2 - camera.x, f.y * TILE + TILE / 2 + 6 - camera.y);
-  for (const d of grove.drops) drawForageIcon(ctx, d.item, d.x * TILE + TILE / 2 - camera.x, d.y * TILE + TILE / 2 + 6 - camera.y);
+  if (map.name !== "grove" && map.name !== "farm") return;
+  for (const f of grove.forage) {
+    if ((f.map || "grove") !== map.name) continue;
+    drawForageIcon(ctx, f.item, f.x * TILE + TILE / 2 - camera.x, f.y * TILE + TILE / 2 + 6 - camera.y);
+  }
+  for (const d of grove.drops) {
+    if ((d.map || "grove") !== map.name) continue;
+    drawForageIcon(ctx, d.item, d.x * TILE + TILE / 2 - camera.x, d.y * TILE + TILE / 2 + 6 - camera.y);
+  }
 }
 
-// ===== 树林提示层（M25）：种树目标格高亮 + "按 E 种树/拾取"提示 =====
+// ===== 农场空白装饰（M26）：灌木/石块/花丛地面层（树在树层绘制），不可交互 =====
+function drawFarmDeco(ctx, map) {
+  if (map.name !== "farm") return;
+  for (const d of grove.deco) {
+    if (d.kind === "tree") continue; // 装饰树走统一树层（collectTrees）
+    const px = d.x * TILE - camera.x;
+    const py = d.y * TILE - camera.y;
+    if (px < -40 || px > VIEW_W + 40 || py < -40 || py > VIEW_H + 40) continue;
+    if (d.kind === "stone") {
+      if (drawEntry(ctx, ASSET_MAP.props.stone, px + 4, py + 11, 24, 17)) continue;
+      ctx.fillStyle = "#9aa0a6";
+      ctx.fillRect(px + 7, py + 13, 18, 11);
+    } else if (d.kind === "flower") {
+      drawGardenFlower(ctx, d.x, d.y, px, py);
+    } else if (d.kind === "bush") {
+      // 灌木：无专用贴图 → 深浅两层绿色圆丛
+      ctx.fillStyle = "#3e6b34";
+      ctx.beginPath();
+      ctx.arc(px + 16, py + 20, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#4f8a3e";
+      ctx.beginPath();
+      ctx.arc(px + 12, py + 16, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(px + 21, py + 17, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+// ===== 树林/农场提示层（M25/M26）：拾取提示 + 种树目标格高亮 =====
 function drawGroveHints(ctx, map) {
-  if (map.name !== "grove") return;
-  // 靠近可拾取实体：头顶提示
+  if (map.name !== "grove" && map.name !== "farm") return;
+  // 靠近本地图可拾取实体：头顶提示
   const cx0 = player.x, cy0 = player.y;
   let near = null;
   let bestD = 44;
   for (const kind of ["forage", "drops"]) {
     for (const e of grove[kind]) {
+      if ((e.map || "grove") !== map.name) continue;
       const d = Math.hypot(cx0 - (e.x * TILE + 16), cy0 - (e.y * TILE + 16));
       if (d < bestD) { near = e; bestD = d; }
     }

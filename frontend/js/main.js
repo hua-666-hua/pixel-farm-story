@@ -15,7 +15,7 @@ import { initUI, showLogin, showGame, updateHud, setPeriod, setDay,
 import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
          tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js";
 import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs, setNpcFavor, setNpcFavorOne } from "./npc.js";
-import { grove, setGroveFromSave, tryGroveAction } from "./grove.js";
+import { grove, setGroveFromSave, groveActionKind, tryGroveAction } from "./grove.js";
 import { loadSprites } from "./assets.js";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
@@ -122,7 +122,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-// E 键优先级：NPC 面板 > 树林拾取/种树 > 农舍睡觉 > 农田动作
+// E 键优先级：NPC 面板 > 树林/农场林角拾取与种树 > 农舍睡觉 > 农田动作
 // （地图切换改为走进出口格自动触发，不再按 E）
 function handleE(map) {
   if (isModalOpen()) return; // 面板打开期间禁用对话交互键（防连按重入）
@@ -131,8 +131,8 @@ function handleE(map) {
     openChat(npc); // 所有 NPC 统一进入对话面板（面板内可跳转商店/任务/升级）
     return;
   }
-  if (player.map === "grove") {
-    tryGroveAction(); // M25 树林：拾取采集物/树种、手持树种时种树
+  if (groveActionKind()) { // M26：树林拾取/种树 + 农场林角种树/拾取落地物
+    tryGroveAction();
     return;
   }
   if (player.map === HOUSE_DOOR.map

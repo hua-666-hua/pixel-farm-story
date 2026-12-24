@@ -32,8 +32,9 @@ def run(method, path, data=None, token=None):
 # 1. 世界配置（无需登录）
 code, body = run("GET", "/api/world/config")
 ok = (code == 200 and len(body.get("crops", [])) == 4
-      and len(body.get("npcs", [])) == 4 and "tool_upgrade" in body)
-record(1, "GET /api/world/config（无 token）", "200，含 4 作物/4 NPC/工具升级",
+      and len(body.get("npcs", [])) == 6 and "tool_upgrade" in body
+      and "grove" in body)
+record(1, "GET /api/world/config（无 token）", "200，含 4 作物/6 NPC/工具升级/树林配置",
        code, json.dumps({k: (f"{len(v)}项" if isinstance(v, list) else "…") for k, v in body.items()},
                         ensure_ascii=False), ok)
 
@@ -47,12 +48,15 @@ code, body = run("GET", "/api/save", token=token)
 ok = (code == 200 and body.get("day") == 1 and body.get("period") == "day"
       and body.get("gold") == 50 and body.get("tool_levels") == {"hoe": 1, "can": 1}
       and body.get("inventory") == INIT_INVENTORY
-      and body.get("favor") == {"pi_ye": 0, "lao_liu": 0, "ke_lin": 0, "ai_yi": 0}
-      and set(body.get("maps", {}).keys()) == {"farm", "village"}
+      and all(v == 0 for v in body.get("favor", {}).values())
+      and set(body.get("favor", {}).keys()) <= {"pi_ye", "lao_liu", "ke_lin",
+                                                "ai_yi", "lily", "shen_qing"}
+      and set(body.get("maps", {}).keys()) == {"farm", "village", "grove", "farm_deco"}
       and body["maps"]["farm"]["tiles"] == []
+      and set(body["maps"]["farm_deco"].keys()) == {"items"}
       and body.get("player_pos") == {"map": "farm", "x": 200, "y": 150}
       and body.get("tutorial_done") is False)
-record(3, "GET /api/save 首次（自动建初始存档）", "初始状态：50金币/萝卜种子×10/工具1级/第1天白天/双地图/全locked",
+record(3, "GET /api/save 首次（自动建初始存档）", "初始状态：50金币/萝卜种子×10/工具1级/第1天白天/四地图字段/全locked",
        code, json.dumps(body, ensure_ascii=False)[:220], ok)
 
 # 4. PUT 更新客户端字段

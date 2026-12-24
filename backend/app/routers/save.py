@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..core.deps import get_current_user
 from ..db.session import get_db
-from ..services import grove_service, save_service
+from ..services import farm_deco_service, grove_service, save_service
 
 router = APIRouter(prefix="/api/save", tags=["存档"])
 
@@ -24,9 +24,16 @@ def read_save(current_user: dict = Depends(get_current_user),
               db: Session = Depends(get_db)):
     save = save_service.get_or_create_save(db, current_user["id"])
     # M25 向后兼容：旧存档无 grove 字段时按初始布局生成并落库
+    # M26 向后兼容：旧存档无 farm_deco 字段时按默认布局生成并落库
     maps = copy.deepcopy(save.maps)
+    changed = False
     if "grove" not in maps:
         grove_service.ensure_grove(maps)
+        changed = True
+    if "farm_deco" not in maps:
+        farm_deco_service.ensure_farm_deco(maps)
+        changed = True
+    if changed:
         save.maps = maps
         db.commit()
     return save_service.save_to_dict(save)

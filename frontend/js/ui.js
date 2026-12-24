@@ -431,11 +431,20 @@ export function renderChatPanel(npc, ctx) {
   const list = $("chat-list");
   list.scrollTop = list.scrollHeight;
   const input = $("chat-input");
+  // 发送：清空输入框并保持焦点，方便连续对话；发送中不重复触发
+  const send = () => {
+    if (ctx.sending) return;
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+    input.focus();
+    ctx.onSend(text);
+  };
   input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.isComposing) ctx.onSend(input.value.trim());
+    if (e.key === "Enter" && !e.isComposing) send();
     if (e.key === "Escape") input.blur(); // 失焦后 Esc 关面板生效
   });
-  $("chat-send").addEventListener("click", () => ctx.onSend(input.value.trim()));
+  $("chat-send").addEventListener("click", send);
   $("chat-gift").addEventListener("click", ctx.onOpenGift);
   if (ctx.extraLabel) $("chat-extra").addEventListener("click", ctx.onOpenExtra);
   if (wasFocused) {

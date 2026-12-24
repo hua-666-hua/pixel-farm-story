@@ -1,4 +1,4 @@
-"""测试共用夹具：重置 test02 存档为初始状态并发放 5 包萝卜种子，保证测试可重复运行。"""
+"""测试共用夹具：重置 test02 存档为初始状态并按需发放种子，保证测试可重复运行。"""
 import json
 import sys
 
@@ -6,6 +6,9 @@ import pymysql
 
 sys.path.insert(0, ".")
 from app.core.config import Config  # noqa: E402
+
+# 新存档初始背包（与 app/services/save_service.py 的 INITIAL_INVENTORY 一致，spec M21）
+INITIAL_INVENTORY = [{"item_id": "radish_seed", "count": 10}]
 
 
 def reset_chat_sessions(user_id: int) -> None:
@@ -31,7 +34,7 @@ def reset_test02_save(with_seeds: bool = False, inventory: list | None = None,
     inventory 传入自定义背包列表（商店/任务测试用）；gold 指定初始金币。
     """
     if inventory is None:
-        inventory = [{"item_id": "radish_seed", "count": 5}] if with_seeds else []
+        inventory = [{"item_id": "radish_seed", "count": 5}] if with_seeds else json.loads(json.dumps(INITIAL_INVENTORY))
     conn = pymysql.connect(
         host=Config.DB_HOST, port=Config.DB_PORT,
         user=Config.DB_USER, password=Config.DB_PASSWORD,

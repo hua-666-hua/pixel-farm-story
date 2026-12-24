@@ -18,6 +18,7 @@ export const farm = {
   toolIndex: 0,
   tiles: {},       // "col,row" -> 瓦片对象（缺省=locked）
   inventory: [],   // 与存档 inventory 同步的引用副本
+  toolLevels: { hoe: 1, can: 1 }, // 与存档 tool_levels 同步（升级面板/3×3 判定）
 };
 
 export function setTilesFromSave(maps) {
@@ -29,6 +30,10 @@ export function setTilesFromSave(maps) {
 
 export function setInventory(inventory) {
   farm.inventory = (inventory || []).map((i) => ({ ...i }));
+}
+
+export function setToolLevels(levels) {
+  farm.toolLevels = { hoe: 1, can: 1, ...(levels || {}) };
 }
 
 function getTile(col, row) {
@@ -43,6 +48,11 @@ function setTile(col, row, obj) {
 export function seedCount(seedId) {
   const item = farm.inventory.find((i) => i.item_id === seedId);
   return item ? item.count : 0;
+}
+
+// 任意物品持有数（商店卖出/任务进度共用）
+export function itemCount(itemId) {
+  return seedCount(itemId);
 }
 
 function addItem(itemId, delta) {

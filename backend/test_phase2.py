@@ -11,6 +11,9 @@ from test_fixtures import reset_test02_save  # noqa: E402
 BASE = os.environ.get("API_BASE", "http://127.0.0.1:8000")
 results = []
 
+# 新存档初始背包（spec M21：开局赠送萝卜种子×10，已有存档重置后同样视为"新建"场景）
+INIT_INVENTORY = [{"item_id": "radish_seed", "count": 10}]
+
 # 重置为初始存档，保证"首次读取自动建初始存档"场景可重复验证
 reset_test02_save()
 
@@ -43,13 +46,13 @@ record(2, "登录 test02", "200 返回 token", code, str(body)[:80], code == 200
 code, body = run("GET", "/api/save", token=token)
 ok = (code == 200 and body.get("day") == 1 and body.get("period") == "day"
       and body.get("gold") == 50 and body.get("tool_levels") == {"hoe": 1, "can": 1}
-      and body.get("inventory") == []
+      and body.get("inventory") == INIT_INVENTORY
       and body.get("favor") == {"pi_ye": 0, "lao_liu": 0, "ke_lin": 0, "ai_yi": 0}
       and set(body.get("maps", {}).keys()) == {"farm", "village"}
       and body["maps"]["farm"]["tiles"] == []
       and body.get("player_pos") == {"map": "farm", "x": 200, "y": 150}
       and body.get("tutorial_done") is False)
-record(3, "GET /api/save 首次（自动建初始存档）", "初始状态：50金币/空背包/工具1级/第1天白天/双地图/全locked",
+record(3, "GET /api/save 首次（自动建初始存档）", "初始状态：50金币/萝卜种子×10/工具1级/第1天白天/双地图/全locked",
        code, json.dumps(body, ensure_ascii=False)[:220], ok)
 
 # 4. PUT 更新客户端字段
@@ -71,9 +74,9 @@ code, body = run("PUT", "/api/save", {"gold": 99999,
                                       "inventory": [{"item_id": "radish", "count": 99}],
                                       "day": 100}, token=token)
 code2, body2 = run("GET", "/api/save", token=token)
-ok = (code == 200 and body2.get("gold") == 50 and body2.get("inventory") == []
+ok = (code == 200 and body2.get("gold") == 50 and body2.get("inventory") == INIT_INVENTORY
       and body2.get("day") == 1)
-record(6, "PUT 携带 gold/inventory/day（服务端字段）", "被忽略，读取仍为初始值", code,
+record(6, "PUT 携带 gold/inventory/day（服务端字段）", "被忽略，读取仍为初始值（萝卜种子×10）", code,
        f"gold={body2.get('gold')} inventory={body2.get('inventory')} day={body2.get('day')}", ok)
 
 # 7. PUT 非法 map → 422

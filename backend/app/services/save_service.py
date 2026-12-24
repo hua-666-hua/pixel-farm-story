@@ -1,3 +1,4 @@
+import copy
 import json
 import os
 
@@ -10,11 +11,14 @@ DEFAULT_TILE_STATE = "locked"
 DEFAULT_PLAYER_POS = {"map": "farm", "x": 200, "y": 150}
 VALID_MAPS = ("farm", "village")
 
+# 新存档初始背包：开局赠送萝卜种子×10（spec M21，参考星露谷开局赠送防风草种子）
+INITIAL_INVENTORY = [{"item_id": "radish_seed", "count": 10}]
+
 
 def get_or_create_save(db: Session, user_id: int) -> Save:
     save = db.query(Save).filter(Save.user_id == user_id).first()
     if save is None:
-        save = Save(user_id=user_id)
+        save = Save(user_id=user_id, inventory=copy.deepcopy(INITIAL_INVENTORY))
         db.add(save)
         db.commit()
         db.refresh(save)

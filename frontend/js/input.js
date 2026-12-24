@@ -41,6 +41,11 @@ export function consumePressed(code) {
   return false;
 }
 
+// 清空一次性按键（模态打开期间丢弃积压按键，防止关闭后误触发）
+export function clearPressed() {
+  pressed.clear();
+}
+
 // 位移向量（WASD/方向键等价）
 export function moveAxis() {
   let dx = 0;

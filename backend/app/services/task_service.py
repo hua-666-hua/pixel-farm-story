@@ -61,7 +61,8 @@ def deliver(db: Session, save, task_id: str) -> dict:
     task = _find_catalog(cfg, task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="任务不存在")
-    entry = next((t for t in save.tasks if t["task_id"] == task_id), None)
+    entries = copy.deepcopy(save.tasks)  # JSON 列需整体重新赋值触发变更检测
+    entry = next((t for t in entries if t["task_id"] == task_id), None)
     if entry is None or entry["status"] == "offered":
         raise HTTPException(status_code=409, detail="任务尚未接取")
     if entry["status"] == "completed":
@@ -79,6 +80,7 @@ def deliver(db: Session, save, task_id: str) -> dict:
     save.inventory = inventory
     save.favor = favor
     entry["status"] = "completed"
+    save.tasks = entries  # 重新赋值触发变更检测
     db.commit()
     return {
         "gold": save.gold,

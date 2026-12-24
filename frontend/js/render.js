@@ -2,6 +2,7 @@
 import { TILE, VIEW_W, VIEW_H, TILE_INFO, inFarmArea } from "./world.js";
 import { player } from "./player.js";
 import { farm, facingInfo, HOTBAR } from "./farm.js";
+import { VILLAGE_NPCS } from "./npc.js";
 
 export const camera = { x: 0, y: 0 };
 
@@ -46,6 +47,7 @@ export function draw(ctx, map, night) {
 
   drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow);
   drawFacingHighlight(ctx, map);
+  drawNPCs(ctx, map);
   drawPlayer(ctx);
   if (night) {
     // 夜晚整体变暗遮罩
@@ -105,6 +107,43 @@ function drawFacingHighlight(ctx, map) {
   ctx.strokeStyle = "rgba(255, 235, 150, 0.9)";
   ctx.lineWidth = 2;
   ctx.strokeRect(col * TILE - camera.x + 1, row * TILE - camera.y + 1, TILE - 2, TILE - 2);
+}
+
+// 村庄静态 NPC 色块：阴影 + 身体 + 头 + 名牌（日程走动后续阶段实现）
+function drawNPCs(ctx, map) {
+  if (map.name !== "village") return;
+  for (const npc of VILLAGE_NPCS) {
+    const px = Math.round(npc.x - camera.x);
+    const py = Math.round(npc.y - camera.y);
+    if (px < -40 || px > VIEW_W + 40 || py < -40 || py > VIEW_H + 40) continue;
+
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    ctx.ellipse(px, py + 8, 10, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#4a3b8a";
+    ctx.fillRect(px - 7, py + 2, 5, 8);
+    ctx.fillRect(px + 2, py + 2, 5, 8);
+
+    ctx.fillStyle = npc.color;
+    ctx.fillRect(px - 8, py - 10, 16, 13);
+
+    ctx.fillStyle = "#f2c9a0";
+    ctx.beginPath();
+    ctx.arc(px, py - 15, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 名牌
+    ctx.fillStyle = "rgba(20, 24, 32, 0.75)";
+    const label = `${npc.name}·${npc.role}`;
+    ctx.fillRect(px - 34, py - 32, 68, 14);
+    ctx.fillStyle = "#ffe9a8";
+    ctx.font = "11px 'Microsoft YaHei', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(label, px, py - 21);
+    ctx.textAlign = "start";
+  }
 }
 
 // 色块小人：头（肤色圆）+ 身体（蓝色）+ 双腿摆动；朝向用眼睛位置表现

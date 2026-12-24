@@ -1,13 +1,18 @@
-// ===== 入口：登录流程、时钟系统、rAF 主循环、睡觉与种植接线 =====
-import { getToken, getSave, savePlayerPos, clearToken, gameSleep } from "./api.js";
+// ===== 入口：登录流程、时钟系统（夜晚停表）、rAF 主循环、睡觉/农田/经济面板接线 =====
+import { getToken, getSave, savePlayerPos, clearToken, gameSleep,
+         getWorldConfig, shopBuy, shopSell, listTasks, acceptTask,
+         deliverTask, upgradeTool } from "./api.js";
 import { TILE, getMap, entryPos, HOUSE_DOOR } from "./world.js";
 import { player, setPos, update as updatePlayer } from "./player.js";
 import { updateCamera, draw } from "./render.js";
-import { initInput, consumePressed } from "./input.js";
+import { initInput, consumePressed, clearPressed } from "./input.js";
 import { initUI, showLogin, showGame, updateHud, setPeriod, setDay,
-         showSleepModal, isModalOpen, showDayTransition, toast } from "./ui.js";
-import { HOTBAR, farm, setTilesFromSave, setInventory, selectTool,
-         tryFarmAction, seedCount, updateHotbarFor } from "./farm.js";
+         showSleepModal, isModalOpen, showDayTransition, toast,
+         setGold, setSleepyHint, openPanel, closePanel, refreshPanel,
+         renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal } from "./ui.js";
+import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
+         tryFarmAction, itemCount, updateHotbarFor } from "./farm.js";
+import { npcNear } from "./npc.js";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
 ctx.imageSmoothingEnabled = false; // 像素贴图阶段避免模糊
@@ -15,20 +20,43 @@ ctx.imageSmoothingEnabled = false; // 像素贴图阶段避免模糊
 let running = false;
 let lastTime = 0;
 
-// ===== 前端时钟：一天60秒=白天40+夜晚20，循环推进；天数只在睡觉时增加 =====
+// ===== 世界配置（GET /api/world/config）：作物价格/任务/工具价格，不硬编码 =====
+const world = {
+  cfg: null,       // world config 原始对象
+  itemNames: {},   // item_id -> 显示名（种子+农产品）
+  npcNames: {},    // npc_id -> 显示名
+};
+const state = { gold: 0, tasks: [], shopMode: "buy" };
+
+async function loadWorldConfig() {
+  world.cfg = await getWorldConfig();
+  for (const c of world.cfg.crops) {
+    world.itemNames[c.seed_id] = `${c.name}种子`;
+    world.itemNames[c.crop_id] = c.name;
+  }
+  for (const n of world.cfg.npcs) world.npcNames[n.npc_id] = n.name;
+}
+
+// ===== 前端时钟：白天 40 秒 → 夜晚停表（不再自动过天，天数只在睡觉时+1，M21） =====
 const clock = {
-  elapsed: 0,   // 距上次睡觉的实际秒数（睡觉时上报后端）
+  elapsed: 0,      // 距上次睡觉的实际秒数（睡觉时上报后端）
+  nightSeconds: 0, // 进入夜晚后的停留秒数（>20 出困意提示）
   period: "day",
 };
 
 function updateClock(dt) {
+  if (clock.period === "night") {
+    clock.nightSeconds += dt;
+    clock.elapsed = 40 + clock.nightSeconds; // 夜晚可睡觉，上报值 ≥40 必过服务端校验
+    if (clock.nightSeconds >= 20) setSleepyHint(true);
+    return; // 夜晚停表：等待玩家睡觉过日
+  }
   clock.elapsed += dt;
-  const pos = clock.elapsed % 60;
-  const night = pos >= 40;
-  const newPeriod = night ? "night" : "day";
-  if (newPeriod !== clock.period) {
-    clock.period = newPeriod;
-    setPeriod(night);
+  if (clock.elapsed >= 40) {
+    clock.elapsed = 40;
+    clock.period = "night";
+    clock.nightSeconds = 0;
+    setPeriod(true);
   }
 }
 
@@ -46,8 +74,18 @@ function loop(now) {
   updateCamera(map);
   draw(ctx, map, clock.period === "night");
 
-  if (!isModalOpen() && consumePressed("KeyE")) {
+  if (isModalOpen()) {
+    if (consumePressed("Escape")) closePanel(); // Esc 关闭面板
+    clearPressed(); // 丢弃面板打开期间的积压按键
+    requestAnimationFrame(loop);
+    return;
+  }
+  if (consumePressed("KeyE")) {
     handleE(map);
+  }
+  // J：只读任务日志
+  if (consumePressed("KeyJ")) {
+    openJournal();
   }
   // 数字键 1-6 切换手持
   for (let i = 0; i < HOTBAR.length; i++) {
@@ -58,7 +96,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-// E 键优先级：路牌切图 > 农舍睡觉 > 农田动作
+// E 键优先级：路牌切图 > NPC 面板 > 农舍睡觉 > 农田动作
 function handleE(map) {
   for (const sign of map.signs) {
     const sx = sign.col * TILE + TILE / 2;
@@ -67,6 +105,13 @@ function handleE(map) {
       switchMap(sign.to, sign.entry);
       return;
     }
+  }
+  const npc = npcNear(player);
+  if (npc) {
+    if (npc.panel === "shop") openShop();
+    else if (npc.panel === "tasks") openTaskPanel();
+    else if (npc.panel === "smith") openSmithPanel();
+    return;
   }
   if (player.map === HOUSE_DOOR.map
       && Math.hypot(player.x - HOUSE_DOOR.x, player.y - HOUSE_DOOR.y) <= 48) {
@@ -97,8 +142,10 @@ async function doSleep(confirmed) {
     return;
   }
   clock.elapsed = 0;
+  clock.nightSeconds = 0;
   clock.period = "day";
   setPeriod(false);
+  setSleepyHint(false);
   showDayTransition(resp.day, async () => {
     setDay(resp.day);
     try {
@@ -110,22 +157,161 @@ async function doSleep(confirmed) {
   });
 }
 
-// ===== 存档应用 =====
-function applySave(save) {
-  document.getElementById("hud-gold").textContent = `金币 ${save.gold}`;
-  setTilesFromSave(save.maps);
-  setInventory(save.inventory);
+// ===== 商店（皮爷） =====
+function applyGoldInventory(resp) {
+  state.gold = resp.gold;
+  setGold(resp.gold);
+  setInventory(resp.inventory);
   updateHotbarFor();
 }
 
-function startGame(save) {
+function openShop() {
+  state.shopMode = "buy";
+  openPanel("皮氏杂货 · 商店", renderShop);
+}
+
+function renderShop() {
+  renderShopPanel(world.cfg, state.shopMode, {
+    gold: state.gold,
+    itemCount,
+    onTab(mode) { state.shopMode = mode; refreshPanel(); },
+    async onBuy(itemId) {
+      try {
+        applyGoldInventory(await shopBuy(itemId, 1));
+        toast(`购买成功`);
+        refreshPanel();
+      } catch (e) {
+        toast(e.message); // 如"金币不足"
+      }
+    },
+    async onSell(itemId) {
+      try {
+        applyGoldInventory(await shopSell(itemId, 1));
+        toast(`出售成功`);
+        refreshPanel();
+      } catch (e) {
+        toast(e.message); // 如"库存不足"
+      }
+    },
+  });
+}
+
+// ===== 任务（老刘） =====
+async function fetchTasks() {
+  const resp = await listTasks();
+  state.tasks = resp.tasks;
+  return state.tasks;
+}
+
+function openTaskPanel() {
+  openPanel("村长老刘 · 任务委托", async () => {
+    try {
+      renderTaskPanel(await fetchTasks(), taskCtx());
+    } catch (e) {
+      toast(e.message);
+    }
+  });
+}
+
+function taskCtx() {
+  return {
+    itemCount,
+    itemName: (id) => world.itemNames[id] || id,
+    npcName: (id) => world.npcNames[id] || id,
+    async onAccept(taskId) {
+      try {
+        await acceptTask(taskId);
+        toast(`已接取任务「${taskTitle(taskId)}」`);
+        refreshPanel();
+      } catch (e) {
+        toast(e.message); // 如"任务已接取"/"进行中的任务已满"
+      }
+    },
+    async onDeliver(taskId) {
+      const task = state.tasks.find((t) => t.task_id === taskId);
+      try {
+        const resp = await deliverTask(taskId);
+        applyGoldInventory(resp);
+        const npc = task ? world.npcNames[task.npc_id] || "村民" : "村民";
+        const gold = task ? task.reward_gold : "";
+        const favor = task ? task.reward_favor : "";
+        toast(`交付成功！获得 ${gold} 金币，${npc} 好感度 +${favor}`);
+        refreshPanel();
+      } catch (e) {
+        toast(e.message); // 如"交付物数量不足"
+      }
+    },
+  };
+}
+
+function taskTitle(taskId) {
+  const t = state.tasks.find((t) => t.task_id === taskId);
+  return t ? t.title : taskId;
+}
+
+// J 键：只读任务日志
+async function openJournal() {
+  openPanel("任务日志（J）", async () => {
+    try {
+      renderJournal(await fetchTasks(), {
+        itemCount,
+        itemName: (id) => world.itemNames[id] || id,
+        npcName: (id) => world.npcNames[id] || id,
+      });
+    } catch (e) {
+      toast(e.message);
+    }
+  });
+}
+
+// ===== 工具升级（克林） =====
+function openSmithPanel() {
+  openPanel("克林铁匠铺 · 工具升级", () => {
+    renderSmithPanel(world.cfg.tool_upgrade, farm.toolLevels, state.gold, {
+      async onUpgrade(toolId) {
+        const name = toolId === "hoe" ? "锄头" : "水壶";
+        try {
+          const resp = await upgradeTool(toolId);
+          setToolLevels(resp.tool_levels);
+          state.gold = resp.gold;
+          setGold(resp.gold);
+          toast(`${name}升级成功！作用范围 1×1 → 3×3`);
+          refreshPanel();
+        } catch (e) {
+          toast(e.message); // 如"金币不足"/"该工具已升级"
+        }
+      },
+    });
+  });
+}
+
+// ===== 存档应用 =====
+function applySave(save) {
+  state.gold = save.gold;
+  setGold(save.gold);
+  setTilesFromSave(save.maps);
+  setInventory(save.inventory);
+  setToolLevels(save.tool_levels);
+  updateHotbarFor();
+}
+
+async function startGame(save) {
+  if (!world.cfg) {
+    try {
+      await loadWorldConfig();
+    } catch (e) {
+      toast(`世界配置加载失败: ${e.message}`); // 商店/任务/升级面板依赖它
+    }
+  }
   setPos(save.player_pos.x, save.player_pos.y, save.player_pos.map);
   updateHud(save);
   applySave(save);
-  // 与存档时段衔接：夜晚存档从夜晚起点开始计时
+  // 与存档时段衔接：夜晚存档停在夜晚，等待睡觉过日（M21）
   clock.elapsed = save.period === "night" ? 40 : 0;
+  clock.nightSeconds = 0;
   clock.period = save.period === "night" ? "night" : "day";
   setPeriod(clock.period === "night");
+  setSleepyHint(false);
   showGame();
   if (!running) {
     running = true;
@@ -138,7 +324,7 @@ async function tryResumeWithToken() {
   if (!getToken()) return false;
   try {
     const save = await getSave(); // 401 会由 api.js 统一清 token 并广播
-    startGame(save);
+    await startGame(save);
     return true;
   } catch {
     return false;
@@ -149,7 +335,7 @@ async function tryResumeWithToken() {
 window.addEventListener("auth:success", async () => {
   try {
     const save = await getSave();
-    startGame(save);
+    await startGame(save);
   } catch (err) {
     showLogin(`进入游戏失败：${err.message}`);
   }
@@ -170,3 +356,6 @@ window.addEventListener("auth:logout", () => {
 initUI(HOTBAR);
 initInput();
 tryResumeWithToken();
+
+// 调试/自测钩子（控制台可用：__dbg.player / __dbg.farm / __dbg.state）
+window.__dbg = { player, clock, farm, state, world };

@@ -54,9 +54,18 @@ async function submit(kind) {
 }
 
 export function updateHud(save) {
-  $("hud-gold").textContent = `金币 ${save.gold}`;
+  setGold(save.gold);
   setPeriod(save.period === "night");
   if (save.day) $("hud-day").dataset.day = save.day;
+}
+
+export function setGold(gold) {
+  $("hud-gold").textContent = `金币 ${gold}`;
+}
+
+// 夜晚停留超 20 秒的困意提示（睡觉后隐藏）
+export function setSleepyHint(visible) {
+  $("hud-sleepy").hidden = !visible;
 }
 
 function setDayText(night) {
@@ -125,7 +134,7 @@ function closeSleepModal() {
 }
 
 export function isModalOpen() {
-  return !$("sleep-modal").hidden;
+  return !$("sleep-modal").hidden || !$("panel-modal").hidden;
 }
 
 export function confirmSleep() {
@@ -162,5 +171,169 @@ export function initUI(hotbar) {
     closeSleepModal();
     if (cb) cb(false);
   });
+  $("btn-panel-close").addEventListener("click", closePanel);
   buildHotbar(hotbar);
 }
+
+// ===== 通用面板（商店/任务/铁匠铺/任务日志）：打开时游戏暂停移动输入 =====
+let panelRerender = null; // 当前面板的重绘函数（动作成功后刷新内容）
+
+export function openPanel(title, rerender) {
+  $("panel-title").textContent = title;
+  $("panel-modal").hidden = false;
+  panelRerender = rerender || null;
+  rerender();
+}
+
+export function closePanel() {
+  $("panel-modal").hidden = true;
+  panelRerender = null;
+}
+
+export function refreshPanel() {
+  if (!$("panel-modal").hidden && panelRerender) panelRerender();
+}
+
+function rowHtml({ title, sub, swatch, right }) {
+  return `<div class="panel-row">`
+    + (swatch ? `<span class="swatch" style="background:${swatch}"></span>` : "")
+    + `<div class="row-main"><div class="row-title">${title}</div>`
+    + (sub ? `<div class="row-sub">${sub}</div>` : "") + `</div>`
+    + (right || "") + `</div>`;
+}
+
+// ===== 商店面板：买入页（4 种种子）+ 卖出页（可售农产品） =====
+// ctx: { gold, itemCount(id), onBuy(seedId), onSell(itemId), onTab(mode) }
+export function renderShopPanel(cfg, mode, ctx) {
+  const crops = cfg.crops;
+  let rows;
+  if (mode === "buy") {
+    rows = crops.map((c) => {
+      const afford = ctx.gold >= c.seed_price;
+      return rowHtml({
+        title: `${c.name}种子`,
+        sub: `价格 ${c.seed_price} 金币 · 拥有 ×${ctx.itemCount(c.seed_id)}`,
+        swatch: SEED_COLORS[c.crop_id] || "#999",
+        right: `<button class="panel-btn" data-buy="${c.seed_id}" ${afford ? "" : "disabled"}>买入</button>`,
+      });
+    }).join("");
+  } else {
+    const sellable = crops.map((c) => ({
+      crop: c, count: ctx.itemCount(c.crop_id),
+    })).filter((s) => s.count > 0);
+    rows = sellable.length
+      ? sellable.map((s) => rowHtml({
+        title: `${s.crop.name} ×${s.count}`,
+        sub: `售价 ${s.crop.sell_price} 金币/个 · 点击卖出 1 个`,
+        swatch: CROP_COLORS[s.crop.crop_id] || "#999",
+        right: `<button class="panel-btn" data-sell="${s.crop.crop_id}">卖出 1</button>`,
+      })).join("")
+      : `<div class="panel-empty">背包中没有可出售的农产品<br>（种子不可出售，先去农场收获吧）</div>`;
+  }
+  $("panel-body").innerHTML = `
+    <div class="panel-tabs">
+      <button id="tab-buy" class="${mode === "buy" ? "active" : ""}">买入种子</button>
+      <button id="tab-sell" class="${mode === "sell" ? "active" : ""}">卖出农产品</button>
+    </div>
+    <div class="panel-list">${rows}</div>
+    <div class="panel-note">当前金币：${ctx.gold}　|　买入/卖出每次 1 份</div>`;
+  $("tab-buy").addEventListener("click", () => ctx.onTab("buy"));
+  $("tab-sell").addEventListener("click", () => ctx.onTab("sell"));
+  $("panel-body").querySelectorAll("[data-buy]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onBuy(btn.dataset.buy));
+  });
+  $("panel-body").querySelectorAll("[data-sell]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onSell(btn.dataset.sell));
+  });
+}
+
+// ===== 任务面板：offered 接取 / active 进度与交付 =====
+// ctx: { itemCount(id), itemName(id), npcName(id), onAccept(taskId), onDeliver(taskId) }
+export function renderTaskPanel(tasks, ctx) {
+  const rows = tasks.map((t) => {
+    const item = ctx.itemName(t.item_id);
+    const npc = ctx.npcName(t.npc_id);
+    const reward = `奖励：${t.reward_gold} 金币 + ${t.reward_favor} 好感度`;
+    if (t.status === "offered") {
+      return rowHtml({
+        title: `${t.title}（${npc}发布）`,
+        sub: `需求：${item} ×${t.count}　|　${reward}`,
+        right: `<button class="panel-btn" data-accept="${t.task_id}">接取</button>`,
+      });
+    }
+    if (t.status === "active") {
+      const owned = ctx.itemCount(t.item_id);
+      const enough = owned >= t.count;
+      return rowHtml({
+        title: `${t.title}（进行中）`,
+        sub: `进度：${item} ${owned}/${t.count}　|　${reward}`,
+        right: `<button class="panel-btn" data-deliver="${t.task_id}" ${enough ? "" : "disabled"}>交付</button>`,
+      });
+    }
+    return rowHtml({
+      title: `${t.title}（已完成 ✓）`,
+      sub: `发布：${npc}　|　${reward}`,
+    });
+  }).join("") || `<div class="panel-empty">暂无任务</div>`;
+  $("panel-body").innerHTML = `<div class="panel-list">${rows}</div>`
+    + `<div class="panel-note">进行中任务最多 3 个（M10）</div>`;
+  $("panel-body").querySelectorAll("[data-accept]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onAccept(btn.dataset.accept));
+  });
+  $("panel-body").querySelectorAll("[data-deliver]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onDeliver(btn.dataset.deliver));
+  });
+}
+
+// ===== 铁匠铺面板：锄头/水壶等级与升级 =====
+// ctx: { onUpgrade(toolId) }
+export function renderSmithPanel(cfgTool, toolLevels, gold, ctx) {
+  const rows = [["hoe", "锄头"], ["can", "水壶"]].map(([id, name]) => {
+    const level = toolLevels[id] || 1;
+    const price = cfgTool[id].price;
+    const full = level >= 2;
+    const afford = gold >= price;
+    const info = full
+      ? `当前等级：2（3×3 范围）· 已满级`
+      : `当前等级：1（1×1 范围）· 升级价格 ${price} 金币 → 3×3 范围`;
+    const btn = full
+      ? `<button class="panel-btn btn-secondary" disabled>已满级</button>`
+      : `<button class="panel-btn" data-upgrade="${id}" ${afford ? "" : "disabled"}>升级</button>`;
+    return rowHtml({ title: name, sub: info, swatch: id === "hoe" ? "#8a6a45" : "#4a90d9", right: btn });
+  }).join("");
+  $("panel-body").innerHTML = `<div class="panel-list">${rows}</div>`
+    + `<div class="panel-note">当前金币：${gold}　|　每件工具仅一级升级（M6），升级后以目标格为中心作用 3×3</div>`;
+  $("panel-body").querySelectorAll("[data-upgrade]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onUpgrade(btn.dataset.upgrade));
+  });
+}
+
+// ===== 任务日志（J 键，只读）：进行中 / 已完成 =====
+export function renderJournal(tasks, ctx) {
+  const active = tasks.filter((t) => t.status === "active");
+  const done = tasks.filter((t) => t.status === "completed");
+  const line = (t) => {
+    const item = ctx.itemName(t.item_id);
+    const owned = ctx.itemCount(t.item_id);
+    return rowHtml({
+      title: t.title,
+      sub: t.status === "active"
+        ? `${ctx.npcName(t.npc_id)} · 需求 ${item} ×${t.count}（已有 ${owned}）`
+        : `${ctx.npcName(t.npc_id)} · ${item} ×${t.count} · 已获奖励 ${t.reward_gold} 金币`,
+    });
+  };
+  $("panel-body").innerHTML = `<div class="panel-list">`
+    + `<div class="panel-note">— 进行中（${active.length}）—</div>`
+    + (active.map(line).join("") || `<div class="panel-empty">无进行中任务</div>`)
+    + `<div class="panel-note">— 已完成（${done.length}）—</div>`
+    + (done.map(line).join("") || `<div class="panel-empty">暂无完成记录</div>`)
+    + `</div>`;
+}
+
+// 面板内色值（与手持栏/农田果实色一致）
+const SEED_COLORS = {
+  radish: "#e5484d", potato: "#c98a4b", tomato: "#d9453a", pumpkin: "#e88a2a",
+};
+const CROP_COLORS = {
+  radish: "#e5484d", potato: "#c98a4b", tomato: "#d9453a", pumpkin: "#e88a2a",
+};

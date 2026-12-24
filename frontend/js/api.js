@@ -76,3 +76,32 @@ export function farmAction(action, body) {
 export function gameSleep(elapsedSeconds) {
   return apiFetch("/api/game/sleep", { method: "POST", auth: true, body: { elapsed_seconds: elapsedSeconds } });
 }
+
+// ===== 经济闭环（商店/任务/工具升级/世界配置） =====
+export function getWorldConfig() {
+  return apiFetch("/api/world/config"); // 公共数据，无需登录
+}
+
+export function shopBuy(itemId, count = 1) {
+  return apiFetch("/api/shop/buy", { method: "POST", auth: true, body: { item_id: itemId, count } });
+}
+
+export function shopSell(itemId, count = 1) {
+  return apiFetch("/api/shop/sell", { method: "POST", auth: true, body: { item_id: itemId, count } });
+}
+
+export function listTasks() {
+  return apiFetch("/api/tasks", { auth: true });
+}
+
+export function acceptTask(taskId) {
+  return apiFetch(`/api/tasks/${taskId}/accept`, { method: "POST", auth: true });
+}
+
+export function deliverTask(taskId) {
+  return apiFetch(`/api/tasks/${taskId}/deliver`, { method: "POST", auth: true });
+}
+
+export function upgradeTool(toolId) {
+  return apiFetch("/api/game/upgrade", { method: "POST", auth: true, body: { tool_id: toolId } });
+}

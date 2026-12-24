@@ -227,11 +227,26 @@ def grove_payload(save) -> dict:
 
 def plant(db: Session, save, x: int, y: int) -> dict:
     """种树：手持树种、目标为可种树区域（树林/农场林角）内的空草地格
-    → 消耗 1 个树种生成新树苗。"""
+    → 消耗 1 个树种生成新树苗。
+
+    防围堵：拒绝在玩家当前格及其上下左右四邻格种树（树干占格碰撞，
+    贴身种树会把玩家困死），只允许隔一格以外。
+    """
     cfg = load_world_config()
-    target_map = next((m for m, area in _areas(cfg).items() if _in_area(area, x, y)), None)
+    areas = _areas(cfg)
+    # 玩家所在地图优先（两块区域坐标可能重叠，如 x=24..25/y=12..16 同时
+    # 落在 grove.area 与 farm_grove.area 内，须按玩家当前地图判定归属）
+    target_map = None
+    if save.player_map in areas and _in_area(areas[save.player_map], x, y):
+        target_map = save.player_map
+    if target_map is None:
+        target_map = next((m for m, a in areas.items() if _in_area(a, x, y)), None)
     if target_map is None:
         raise HTTPException(status_code=409, detail="目标不在可种树区域（树林/农场林角）")
+    if save.player_map == target_map:
+        pcol, prow = save.player_x // 32, save.player_y // 32  # tile=32px
+        if abs(x - pcol) + abs(y - prow) <= 1:
+            raise HTTPException(status_code=409, detail="离自己太近，没法种")
     maps = copy.deepcopy(save.maps)
     grove = ensure_grove(maps)
     if (x, y) in _occupied(grove, target_map):

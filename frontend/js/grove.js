@@ -35,25 +35,39 @@ export function applyGrove(g) {
 }
 
 // ===== 碰撞：树干占格 + 农场装饰占格（与 tile 碰撞同一套点检测）=====
-const solidByMap = new Map(); // map 名 → 占格 Set（树干 + 装饰）
+// 树苗半格碰撞：只占整格中心 16×16 区域（视觉与碰撞更匹配，降低早期围堵概率）；
+// 成年/老/枯树与装饰占整格
+const solidByMap = new Map(); // map 名 → 全格占格 Set（成年树/装饰）
+let saplingBoxes = [];        // 树苗半格 [{map,x,y}]
 function rebuildSolids() {
   solidByMap.clear();
+  saplingBoxes = [];
   const add = (mapName, x, y) => {
     if (!solidByMap.has(mapName)) solidByMap.set(mapName, new Set());
     solidByMap.get(mapName).add(`${x},${y}`);
   };
-  for (const t of grove.trees) add(t.map, t.x, t.y);
+  for (const t of grove.trees) {
+    if (t.stage === "sapling") saplingBoxes.push({ map: t.map || "grove", x: t.x, y: t.y });
+    else add(t.map || "grove", t.x, t.y);
+  }
   for (const d of grove.deco) {
     if (d.kind !== "flower") add("farm", d.x, d.y); // 花丛仅视觉，不挡路
   }
 }
 
-// player.js 碰撞检测调用：像素点是否落在树干/装饰占格
+// player.js 碰撞检测调用：像素点是否落在树干/装饰占格（树苗为半格中心区域）
 export function obstacleSolidAt(mapName, px, py) {
   if (!grove.trees.length && !grove.deco.length) return false;
   rebuildSolids();
-  return (solidByMap.get(mapName) || new Set()).has(
-    `${Math.floor(px / TILE)},${Math.floor(py / TILE)}`);
+  const col = Math.floor(px / TILE);
+  const row = Math.floor(py / TILE);
+  if ((solidByMap.get(mapName) || new Set()).has(`${col},${row}`)) return true;
+  for (const s of saplingBoxes) {
+    if (s.map !== mapName) continue;
+    if (px >= s.x * TILE + 8 && px <= s.x * TILE + 24
+        && py >= s.y * TILE + 8 && py <= s.y * TILE + 24) return true;
+  }
+  return false;
 }
 
 function nearestPickable() {
@@ -72,16 +86,18 @@ function nearestPickable() {
   return best;
 }
 
-// 种树条件：手持树种 + 面向格在当前地图的种树区域（树林/农场林角）内，
-// 且是无实体占用的草地格
+// 种树条件：手持树种 + 目标格在当前地图的种树区域（树林/农场林角）内，
+// 且是无实体占用的草地格。
+// 目标格 = 面向方向隔一格（防围堵：玩家当前格与上下左右四邻格一律不可种，
+// 与后端 /api/grove/plant 的距离校验一致），高亮与"按 E 种树"提示落在此格。
 export function plantTarget() {
   if (player.map !== "grove" && player.map !== "farm") return null;
   const held = HOTBAR[farm.toolIndex];
   if (!held || held.id !== "tree_seed") return null;
-  const col = Math.floor(player.x / TILE)
-    + { up: 0, down: 0, left: -1, right: 1 }[player.facing];
-  const row = Math.floor(player.y / TILE)
-    + { up: -1, down: 1, left: 0, right: 0 }[player.facing];
+  const pcol = Math.floor(player.x / TILE);
+  const prow = Math.floor(player.y / TILE);
+  const col = pcol + { up: 0, down: 0, left: -2, right: 2 }[player.facing];
+  const row = prow + { up: -2, down: 2, left: 0, right: 0 }[player.facing];
   const inArea = player.map === "grove" ? inGroveArea(col, row) : inFarmGroveArea(col, row);
   if (!inArea) return null;
   if (tileAt(getMap(player.map), col, row) !== T.GRASS) return null;

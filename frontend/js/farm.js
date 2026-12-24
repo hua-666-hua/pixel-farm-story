@@ -3,6 +3,7 @@ import { TILE, getMap, inFarmArea } from "./world.js";
 import { player } from "./player.js";
 import { farmAction } from "./api.js";
 import { toast, updateHotbar, isModalOpen } from "./ui.js";
+import { playFirstHarvestBanner } from "./cinematic.js";
 
 // 手持栏 6 格（数字键 1-6）
 export const HOTBAR = [
@@ -159,6 +160,7 @@ export async function tryFarmAction() {
   try {
     const resp = await farmAction(kind, { map: "farm", x: col, y: row, seed_id: seedId });
     applyServerResult(resp); // 服务端权威数据覆盖
+    if (kind === "harvest") playFirstHarvestBanner(); // 任务一：第一次丰收横幅（localStorage 只演一次）
   } catch (e) {
     rollback();
     toast(e.message); // 后端 detail 原因

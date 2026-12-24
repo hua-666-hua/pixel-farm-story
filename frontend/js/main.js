@@ -16,6 +16,7 @@ import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool
          tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js";
 import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs, setNpcFavor, setNpcFavorOne } from "./npc.js";
 import { grove, setGroveFromSave, groveActionKind, tryGroveAction } from "./grove.js";
+import { maybePlayOpening, cinematicActive, playLevelUpCinematic } from "./cinematic.js";
 import { loadSprites } from "./assets.js";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
@@ -92,7 +93,8 @@ function loop(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.1); // 帧率无关，切页签不跳变
   lastTime = now;
 
-  if (!isModalOpen()) {
+  // 开场演出播放期间时钟冻结（cinematicActive 由 cinematic.js 提供）
+  if (!isModalOpen() && !cinematicActive()) {
     updatePlayer(dt);
     checkAutoMapSwitch(getMap(player.map)); // 走进出口格自动过图（含防抖）
     updateClock(dt);
@@ -411,6 +413,12 @@ async function sendChat(text, giftItemId = null) {
     const resp = await npcChat(npcId, text, giftItemId);
     if (seq !== chat.seq) return; // 过期响应：已 newer 请求，直接丢弃
     log.push({ role: "npc", text: resp.reply, actions: resp.actions || [] });
+    // 好感升档演出：旧档已知且档位提升时触发（首次对话无旧档不演；同档只演一次）
+    const prevFavor = chat.favor[npcId];
+    if (resp.favor && prevFavor && resp.favor.level > prevFavor.level) {
+      playLevelUpCinematic(chatNpc(), prevFavor, resp.favor,
+        (world.cfg && world.cfg.favor_levels) || []);
+    }
     chat.favor[npcId] = resp.favor;
     setNpcFavorOne(npcId, resp.favor.points); // 好感同步到头顶爱心气泡
     if (typeof resp.gold === "number") {
@@ -534,6 +542,7 @@ async function startGame(save) {
   setPeriod(clock.period === "night");
   setSleepyHint(false);
   showGame();
+  maybePlayOpening(); // 开场动画：播过（localStorage 标记）即不播；播放期间时钟冻结
   if (!running) {
     running = true;
     lastTime = performance.now();

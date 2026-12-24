@@ -77,6 +77,50 @@
   background: rgba(90, 71, 38, 0.95);
 }
 
+/* ---- 形象选择（任务二）：两张像素立绘卡片，选中高亮 ---- */
+.cin-appearance {
+  margin: 4px 0 26px;
+  opacity: 0;
+  animation: cin-fade-in 1s ease 2.6s forwards;
+}
+.cin-appearance-tip {
+  font-size: 13px;
+  color: #8f866f;
+  margin: 0 0 12px;
+}
+.cin-appearance-cards {
+  display: flex;
+  gap: 18px;
+  justify-content: center;
+}
+.cin-appearance-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px 12px;
+  background: rgba(28, 34, 46, 0.9);
+  border: 2px solid #4a4436;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+.cin-appearance-card:hover {
+  transform: translateY(-2px);
+}
+.cin-appearance-card.selected {
+  border-color: #ffd75e;
+  box-shadow: 0 0 16px rgba(255, 215, 94, 0.35);
+}
+.cin-appearance-card .cin-portrait {
+  display: block;
+}
+.cin-appearance-name {
+  font-size: 14px;
+  color: #e8dcc0;
+  letter-spacing: 2px;
+}
+
 /* ---- 好感升档剧情条（屏幕下方，不阻塞操作） ---- */
 .cin-levelup {
   position: fixed;

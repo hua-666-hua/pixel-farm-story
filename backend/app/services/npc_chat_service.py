@@ -125,6 +125,8 @@ def _build_system_prompt(cfg: dict, npc: dict, save, memories: list) -> str:
     seed_prices = "；".join(f"{c['name']}种子{c['seed_price']}金币" for c in cfg["crops"])
     sell_prices = "；".join(f"{c['name']}{c['sell_price']}金币" for c in cfg["crops"])
     points = save.favor.get(npc["npc_id"], 0)
+    # 任务二：玩家外观注入（按 appearance 换算），称呼自然贴合，不新增工具
+    look = "长发姑娘" if (getattr(save, "appearance", "short") or "short") == "long" else "短发少年"
     states = {t["task_id"]: t["status"] for t in save.tasks}
     offered = [t for t in cfg["tasks"] if states.get(t["task_id"], "offered") == "offered"]
     task_lines = "\n".join(
@@ -135,6 +137,7 @@ def _build_system_prompt(cfg: dict, npc: dict, save, memories: list) -> str:
         f"你是望丰村的村民「{npc['name']}」，身份是{npc['role']}。人物速写：{npc.get('persona', '')}\n"
         f"\n游戏当前状态（供你自然引用，不要罗列报数）：\n"
         f"- 今天是第 {save.day} 天，时段：{'白天' if save.period == 'day' else '夜晚'}\n"
+        f"- 玩家外观：{look}（按形象自然称呼，不要反复提及外观）\n"
         f"- 玩家金币：{save.gold}\n"
         f"- 玩家与你的好感度：{points}\n"
         f"- 玩家农场概况：已开垦 {farm['tilled']} 块地（种植中 {sum(farm['crop_counts'].values())} 块：{crops}），"

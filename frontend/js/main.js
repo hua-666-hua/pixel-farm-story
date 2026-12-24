@@ -17,7 +17,7 @@ import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool
 import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs, setNpcFavor, setNpcFavorOne } from "./npc.js";
 import { grove, setGroveFromSave, groveActionKind, tryGroveAction } from "./grove.js";
 import { maybePlayOpening, cinematicActive, playLevelUpCinematic } from "./cinematic.js";
-import { loadSprites } from "./assets.js";
+import { loadSprites, ASSET_MAP } from "./assets.js";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
 ctx.imageSmoothingEnabled = false; // 像素贴图阶段避免模糊
@@ -498,6 +498,8 @@ function openSmithPanel() {
 function applySave(save) {
   state.gold = save.gold;
   setGold(save.gold);
+  // 任务二：按存档 appearance 换头发条带（双层结构不变，仅换头发层；旧存档缺省 short）
+  ASSET_MAP.hairOf.player = save.appearance === "long" ? "longhair" : "shorthair";
   setTilesFromSave(save.maps);
   setGroveFromSave(save.maps, world.itemNames); // M25 树林实体同步
   setInventory(save.inventory);

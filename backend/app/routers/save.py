@@ -17,6 +17,7 @@ class SaveUpdateRequest(BaseModel):
     player_pos: dict | None = None
     player2_pos: dict | None = None  # 双人预留：null=单机
     tutorial_done: bool | None = None
+    appearance: str | None = None  # M28 玩家形象（short/long）
 
 
 @router.get("")

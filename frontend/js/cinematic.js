@@ -3,6 +3,7 @@
 // 开场播放期间 cinematicActive() 为真，main.js 主循环据此冻结游戏时钟。
 
 import { ASSET_MAP, assetPath } from "./assets.js";
+import { saveAppearance } from "./api.js";
 
 const OPENING_KEY = "cinematic_opening_played";
 const HARVEST_KEY = "cinematic_first_harvest_done";
@@ -49,8 +50,10 @@ function removeAfter(el, ms, onDone) {
   }, ms);
 }
 
-// ===== 开场动画：黑屏 → 标题逐字 → 引入文字 → 开始游戏按钮 =====
+// ===== 开场动画：黑屏 → 标题逐字 → 引入文字 → 形象选择 → 开始游戏按钮 =====
 // 播放标记存 localStorage，播放过（含中途跳过）不再播；点击任意处直接跳过。
+// 形象选择（任务二）：开始游戏前二选一（short/long），结果随首次存档写入 appearance；
+// 游戏中途不可更换，选择结果同步到渲染（hairOf.player）。
 export function maybePlayOpening() {
   if (openingEl || localStorage.getItem(OPENING_KEY) === "1") return;
   localStorage.setItem(OPENING_KEY, "1");
@@ -63,10 +66,33 @@ export function maybePlayOpening() {
       <div class="cin-title">${[...title].map((ch, i) =>
         `<span class="cin-letter" style="animation-delay:${0.3 + i * 0.45}s">${escHtml(ch)}</span>`).join("")}</div>
       <p class="cin-intro">青山与河流之间，两百年风调雨顺——<br>如今，轮到你接过那片荒芜的田地了。</p>
+      <div class="cin-appearance">
+        <p class="cin-appearance-tip">选择你的形象（进入后不可更换）</p>
+        <div class="cin-appearance-cards">
+          <button type="button" class="cin-appearance-card selected" data-appearance="short">
+            <span class="cin-portrait" style="${portraitStyle("shorthair", 96)}"></span>
+            <span class="cin-appearance-name">短发少年</span>
+          </button>
+          <button type="button" class="cin-appearance-card" data-appearance="long">
+            <span class="cin-portrait" style="${portraitStyle("longhair", 96)}"></span>
+            <span class="cin-appearance-name">长发姑娘</span>
+          </button>
+        </div>
+      </div>
       <button type="button" class="cin-btn">开始游戏</button>
     </div>`;
   document.body.appendChild(overlay);
   openingEl = overlay;
+
+  let appearance = "short";
+  overlay.querySelectorAll(".cin-appearance-card").forEach((card) => {
+    card.addEventListener("click", (e) => {
+      e.stopPropagation(); // 不触发整层跳过
+      appearance = card.dataset.appearance;
+      overlay.querySelectorAll(".cin-appearance-card").forEach((c) =>
+        c.classList.toggle("selected", c === card));
+    });
+  });
 
   let closed = false;
   const finish = () => {
@@ -75,8 +101,16 @@ export function maybePlayOpening() {
     overlay.classList.add("cin-out"); // 点击后淡出
     removeAfter(overlay, 700, () => { openingEl = null; });
   };
+
+  const startBtn = overlay.querySelector(".cin-btn");
+  startBtn.addEventListener("click", (e) => {
+    e.stopPropagation(); // 只走按钮逻辑（含形象写入），不当作跳过
+    saveAppearance(appearance).then(() => {
+      ASSET_MAP.hairOf.player = appearance === "long" ? "longhair" : "shorthair";
+    }).catch(() => { /* 写入失败不影响进入：首次存档请求会再携带 */ })
+      .finally(finish);
+  });
   overlay.addEventListener("click", finish); // 任意点击跳过
-  removeAfter(overlay, 4500, () => {}); // 兜底：按钮区显示后一直等待点击
 }
 
 // ===== 好感升档演出：屏幕下方剧情条（立绘 + 逐字台词 + 好感条滑档），约 2.5s 收起 =====

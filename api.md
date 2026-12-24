@@ -106,6 +106,7 @@
   "gold": 50,
   "tool_levels": {"hoe": 1, "can": 1},
   "tutorial_done": false,
+  "appearance": "short",
   "player_pos": {"map": "farm", "x": 200, "y": 150},
   "player2_pos": null,
   "inventory": [{"item_id": "radish_seed", "count": 10}],
@@ -126,8 +127,8 @@
 |------|------|
 | 方法 | `PUT` |
 | 路径 | `/api/save` |
-| 功能 | 幂等覆盖式写入，一人一份，支持防抖高频调用（D1）。仅覆盖**客户端字段**（`player_pos`、`player2_pos`、`tutorial_done`）；请求中携带的服务端字段一律忽略 |
-| 请求参数 | `{"player_pos": {"map": "farm", "x": 210, "y": 160}, "player2_pos": null, "tutorial_done": true}`（`player2_pos` 可选；传 `null` 表示单机，传 `{"map","x","y"}` 存第二玩家位置） |
+| 功能 | 幂等覆盖式写入，一人一份，支持防抖高频调用（D1）。仅覆盖**客户端字段**（`player_pos`、`player2_pos`、`tutorial_done`、`appearance`）；请求中携带的服务端字段一律忽略 |
+| 请求参数 | `{"player_pos": {"map": "farm", "x": 210, "y": 160}, "player2_pos": null, "tutorial_done": true}`（`player2_pos` 可选；传 `null` 表示单机，传 `{"map","x","y"}` 存第二玩家位置）。`appearance`（任务二）可选：`"short"`（短发少年）/`"long"`（长发姑娘），开场动画中选择后写入，游戏中途不可更换；缺省/旧存档默认 `"short"`，仅影响渲染与 NPC 称呼，不影响任何玩法数值 |
 | 返回示例 | `{"saved": true, "saved_at": "2026-12-24T10:00:00"}` |
 | 错误码 | `401`；`422` 字段类型非法 |
 

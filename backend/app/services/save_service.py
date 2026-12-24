@@ -10,6 +10,8 @@ from ..db.models import Save
 DEFAULT_TILE_STATE = "locked"
 DEFAULT_PLAYER_POS = {"map": "farm", "x": 200, "y": 150}
 VALID_MAPS = ("farm", "village", "grove")
+# 玩家形象合法取值（任务二）：客户端可选字段，仅影响渲染与 NPC 称呼
+VALID_APPEARANCES = ("short", "long")
 
 # 新存档初始背包：开局赠送萝卜种子×10（spec M21，参考星露谷开局赠送防风草种子）
 INITIAL_INVENTORY = [{"item_id": "radish_seed", "count": 10}]
@@ -32,6 +34,7 @@ def save_to_dict(save: Save) -> dict:
         "gold": save.gold,
         "tool_levels": save.tool_levels,
         "tutorial_done": save.tutorial_done,
+        "appearance": save.appearance or "short",
         "player_pos": {"map": save.player_map, "x": save.player_x, "y": save.player_y},
         "player2_pos": save.player2_pos,
         "inventory": save.inventory,
@@ -65,6 +68,12 @@ def update_client_fields(db: Session, save: Save, data: dict) -> None:
         if not isinstance(tutorial_done, bool):
             raise ValueError("tutorial_done 必须为布尔值")
         save.tutorial_done = tutorial_done
+    # 玩家形象（任务二）：客户端可写字段，仅接受 short/long；旧存档默认 short
+    appearance = data.get("appearance")
+    if appearance is not None:
+        if appearance not in VALID_APPEARANCES:
+            raise ValueError(f"appearance 必须为 {'/'.join(VALID_APPEARANCES)}")
+        save.appearance = appearance
     # 双人数据预留：键存在才处理（null 清空为单机，对象存第二玩家位置）
     if "player2_pos" in data:
         p2 = data["player2_pos"]

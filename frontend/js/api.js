@@ -68,6 +68,11 @@ export function savePlayerPos(map, x, y) {
   return apiFetch("/api/save", { method: "PUT", auth: true, body: { player_pos: { map, x, y } } });
 }
 
+// 玩家形象（任务二）：short=短发少年 / long=长发姑娘，开场选择后写入存档
+export function saveAppearance(appearance) {
+  return apiFetch("/api/save", { method: "PUT", auth: true, body: { appearance } });
+}
+
 // 农场动作与睡觉（本阶段种植闭环）
 export function farmAction(action, body) {
   return apiFetch(`/api/farm/${action}`, { method: "POST", auth: true, body });

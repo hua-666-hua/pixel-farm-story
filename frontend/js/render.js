@@ -204,6 +204,15 @@ function drawForageIcon(ctx, item, cx, cy) {
     ctx.fill();
     return;
   }
+  if (item === "ore") {
+    // 矿石（M26）：rock 像素调色副本偏蓝铜矿色
+    if (drawEntry(ctx, ["crops/ore.png", 0, 0, 10, 10], cx - 10, y - 11, 20, 20)) return;
+    ctx.fillStyle = "#6f9ecf";
+    ctx.fillRect(cx - 8, y - 7, 16, 9);
+    ctx.fillStyle = "#9cc2e8";
+    ctx.fillRect(cx - 5, y - 6, 5, 3);
+    return;
+  }
   // 向日葵：茎 + 黄瓣 + 褐芯
   ctx.fillStyle = "#4a7d3e";
   ctx.fillRect(cx - 1, y - 8, 2, 10);

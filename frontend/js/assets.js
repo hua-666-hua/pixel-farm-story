@@ -141,6 +141,7 @@ export function loadSprites() {
     }
   }
   for (const [file] of Object.values(ASSET_MAP.soil)) makeImage(file);
+  makeImage("crops/ore.png"); // M26 矿石掉落图标（rock 调色副本）
   for (const file of Object.values(ASSET_MAP.ui)) makeImage(file);
 }
 

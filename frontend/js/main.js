@@ -27,8 +27,9 @@ let lastTime = 0;
 // ===== 世界配置（GET /api/world/config）：作物价格/任务/工具价格，不硬编码 =====
 const world = {
   cfg: null,       // world config 原始对象
-  itemNames: {},   // item_id -> 显示名（种子+农产品）
+  itemNames: {},   // item_id -> 显示名（种子+农产品+采集物）
   npcNames: {},    // npc_id -> 显示名
+  giftIds: [],     // M26 可送礼物品集合（农产品+采集物，树种除外）
 };
 const state = { gold: 0, tasks: [], shopMode: "buy" };
 
@@ -47,6 +48,11 @@ async function loadWorldConfig() {
   for (const f of (g.forage && g.forage.items) || []) {
     world.itemNames[f.item_id] = f.name;
   }
+  // M26 可送礼物品集合：4 种农产品 + 采集物（向日葵/木材/石头/矿石），树种除外
+  const seedId = g.tree_seed && g.tree_seed.item_id;
+  world.giftIds = world.cfg.crops.map((c) => c.crop_id)
+    .concat(((g.forage && g.forage.items) || []).map((f) => f.item_id))
+    .filter((id) => id !== seedId);
 }
 
 // ===== 前端时钟：白天 40 秒 → 夜晚停表（不再自动过天，天数只在睡觉时+1，M21） =====
@@ -360,6 +366,7 @@ function renderChatView() {
     renderGiftPanel(npc, {
       inventoryItems: farm.inventory,
       itemName: (id) => world.itemNames[id] || id,
+      giftIds: world.giftIds, // M26 全部可送礼物品（树种除外）
       cropIdOf(itemId) {
         const c = world.cfg.crops.find((c) => c.crop_id === itemId || c.seed_id === itemId);
         return c ? c.crop_id : null;

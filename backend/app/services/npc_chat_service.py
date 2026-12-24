@@ -44,7 +44,9 @@ TOOLS = [
     }},
     {"type": "function", "function": {
         "name": "give_gift",
-        "description": "玩家在对话中当面把某件农产品送给你时调用。好感度由系统按偏好表确定，你只负责致谢",
+        "description": "玩家在对话中当面把某件可送礼物品送给你时调用（农产品如 radish/potato；"
+                       "采集物如 sunflower/wood/stone/ore。树种 tree_seed 不可作为礼物）"
+                       "好感度由系统按偏好表确定，你只负责回应",
         "parameters": {"type": "object",
                        "properties": {"item_id": {"type": "string", "description": "赠送的物品ID，如 radish"}},
                        "required": ["item_id"]},
@@ -172,9 +174,21 @@ def _trim_history(history: list) -> list:
     return history
 
 
+def _gift_item_name(cfg: dict, item_id: str) -> str | None:
+    """可送礼物品显示名（M26：农产品 + 树林采集物含矿石；树种不在采集物列表，天然排除）。"""
+    for c in cfg["crops"]:
+        if c["crop_id"] == item_id:
+            return c["name"]
+    for f in cfg.get("grove", {}).get("forage", {}).get("items", []):
+        if f["item_id"] == item_id:
+            return f["name"]
+    return None
+
+
 def _process_gift(db: Session, save, npc: dict, item_id: str, cfg: dict) -> tuple[int, dict]:
     """确定性送礼（api.md 送礼通道）：校验→扣物品→加好感→记录。返回 (delta, action)。"""
-    if next((c for c in cfg["crops"] if c["crop_id"] == item_id), None) is None:
+    item_name = _gift_item_name(cfg, item_id)
+    if item_name is None:
         raise HTTPException(status_code=409, detail="该物品不能作为礼物赠送")
     inventory = copy.deepcopy(save.inventory)
     item = next((i for i in inventory if i["item_id"] == item_id), None)
@@ -192,9 +206,8 @@ def _process_gift(db: Session, save, npc: dict, item_id: str, cfg: dict) -> tupl
     favor[npc["npc_id"]] = favor.get(npc["npc_id"], 0) + delta
     save.favor = favor
     memory_service.add_gift_record(save.user_id, npc["npc_id"], save.day, item_id, delta)
-    crop_name = next(c["name"] for c in cfg["crops"] if c["crop_id"] == item_id)
     return delta, {"type": "gift", "item_id": item_id, "favor_delta": delta,
-                   "summary": f"赠送了{crop_name}×1，好感 +{delta}"}
+                   "summary": f"赠送了{item_name}×1，好感 +{delta}"}
 
 
 def _tool_log(round_i: int, name: str, args: dict, result) -> None:
@@ -341,10 +354,18 @@ def chat(db: Session, save, session: ChatSession, npc: dict,
 
     user_content = user_message + level_up_note + confess_note
     if gift_item_id:
-        crop_name = next(c["name"] for c in cfg["crops"] if c["crop_id"] == gift_item_id)
-        user_content += (f"\n（系统提示：玩家刚刚送给你一个{crop_name}，礼物已由系统签收，"
-                         f"好感度已加 {favor_delta}。请自然地表达感谢，不要拒绝，"
-                         f"也不要再调用 give_gift 工具。）")
+        item_name = _gift_item_name(cfg, gift_item_id) or gift_item_id
+        is_crop = any(c["crop_id"] == gift_item_id for c in cfg["crops"])
+        if is_crop:
+            user_content += (f"\n（系统提示：玩家刚刚送给你一个{item_name}，礼物已由系统签收，"
+                             f"好感度已加 {favor_delta}。请自然地表达感谢，不要拒绝，"
+                             f"也不要再调用 give_gift 工具。）")
+        else:
+            # 非常规礼物（木材/石头/矿石等采集物）：按人设即兴反应，不提供固定台词
+            user_content += (f"\n（系统提示：玩家刚刚送给你一件{item_name}——不是作物，"
+                             f"是件有点特别的小礼物，礼物已由系统签收，好感度已加 {favor_delta}。"
+                             "请按你的人设自然即兴地做出反应（可以惊讶、好奇、调侃或结合你的"
+                             "身份聊它的用处），表达谢意即可，不要拒绝，也不要再调用 give_gift 工具。）")
 
     messages = [{"role": "system", "content": _build_system_prompt(cfg, npc, save, memories)}]
     # M12：本轮提问计入历史后成对裁剪

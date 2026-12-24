@@ -55,10 +55,13 @@
     "tree_seed": {"item_id": "tree_seed", "name": "树种", "stack_limit": 20},
     "forage": {
       "daily_min": 6, "daily_max": 8,
+      "ore_daily": {"min": 1, "max": 2},
+      "ore_item": "ore",
       "items": [
         {"item_id": "sunflower", "name": "向日葵", "sell_price": 15},
         {"item_id": "wood", "name": "木材", "sell_price": 8},
-        {"item_id": "stone", "name": "石头", "sell_price": 6}
+        {"item_id": "stone", "name": "石头", "sell_price": 6},
+        {"item_id": "ore", "name": "矿石", "sell_price": 25}
       ]
     },
     "farm_grove": {"map": "farm", "area": {"x1": 24, "y1": 12, "x2": 30, "y2": 17}},
@@ -100,12 +103,12 @@
     },
     {
       "npc_id": "ke_lin", "name": "克林", "role": "铁匠",
-      "persona": "沉默寡言的年轻铁匠，嘴笨手不笨，答应的事必定办到，对熟人才肯多说几句，玩家是他少有的知心人。",
+      "persona": "沉默寡言的年轻铁匠，嘴笨手不笨，答应的事必定办到，对熟人才肯多说几句，玩家是他少有的知心人。眼光毒辣，最喜欢鉴定各种矿石，收到矿石会很高兴，会忍不住上手敲敲打打判断成色。",
       "schedule": [
         {"period": "day", "map": "village", "x": 848, "y": 336, "wander_radius": 40},
         {"period": "night", "map": "village", "x": 752, "y": 720}
       ],
-      "preferred_gifts": ["pumpkin"]
+      "preferred_gifts": ["ore"]
     },
     {
       "npc_id": "ai_yi", "name": "艾姨", "role": "园丁奶奶",
@@ -119,13 +122,13 @@
     },
     {
       "npc_id": "lily", "name": "莉莉", "role": "花匠少女",
-      "persona": "开朗爱笑的花匠少女，负责打理村花园，嗓门亮、话匣子一开就收不住，最爱凑在花园和集市打听村里的大小八卦，聊到好玩的事会咯咯笑个不停。恋爱线：好感达到朋友后，语气变得亲近熟络，会主动拉着玩家分享小八卦、说话带点撒娇；好感达到挚友且玩家告白成功成为恋人后，改用恋人间的亲昵称呼（如\"你呀\"、名字重叠的昵称），语气甜蜜，偶尔害羞脸红，但依旧爱笑爱八卦。",
+      "persona": "开朗爱笑的花匠少女，负责打理村花园，嗓门亮、话匣子一开就收不住，最爱凑在花园和集市打听村里的大小八卦，聊到好玩的事会咯咯笑个不停。最喜欢向日葵，收到向日葵会格外开心，说要拿去插在花园最显眼的地方。恋爱线：好感达到朋友后，语气变得亲近熟络，会主动拉着玩家分享小八卦、说话带点撒娇；好感达到挚友且玩家告白成功成为恋人后，改用恋人间的亲昵称呼（如\"你呀\"、名字重叠的昵称），语气甜蜜，偶尔害羞脸红，但依旧爱笑爱八卦。",
       "schedule": [
         {"period": "day", "map": "village", "x": 1008, "y": 432,
          "roam": [{"x": 1008, "y": 432}, {"x": 304, "y": 336}]},
         {"period": "night", "map": "village", "x": 464, "y": 752}
       ],
-      "preferred_gifts": ["pumpkin"]
+      "preferred_gifts": ["sunflower"]
     },
     {
       "npc_id": "shen_qing", "name": "沈青", "role": "垂钓青年",

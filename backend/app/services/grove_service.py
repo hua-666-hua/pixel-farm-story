@@ -119,16 +119,32 @@ def ensure_grove(maps: dict) -> dict:
     return grove
 
 def refresh_forage(cfg: dict, grove: dict) -> None:
-    """每日采集物刷新：清空后随机 6~8 个（只刷树林内可通行空地）。"""
+    """每日采集物刷新：清空后随机 6~8 个（只刷树林内可通行空地）。
+
+    矿石（M26）：按 forage.ore_daily 每天先固定刷 1~2 个（稀有度高于
+    向日葵/木材/石头），其余名额从非矿石采集物里随机。
+    """
     grove["forage"] = []
     g = _cfg_grove(cfg)
-    items = [it["item_id"] for it in g["forage"]["items"]]
-    for _ in range(random.randint(g["forage"]["daily_min"], g["forage"]["daily_max"])):
+    f = g["forage"]
+    ore_id = f.get("ore_item")
+    common = [it["item_id"] for it in f["items"] if it["item_id"] != ore_id]
+    n_total = random.randint(f["daily_min"], f["daily_max"])
+    n_ore = 0
+    if ore_id and f.get("ore_daily"):
+        n_ore = min(random.randint(f["ore_daily"]["min"], f["ore_daily"]["max"]), n_total)
+        for _ in range(n_ore):
+            pos = _rand_free_tile(cfg, grove)
+            if pos is None:
+                break
+            grove["forage"].append({"id": _new_id(grove), "x": pos[0], "y": pos[1],
+                                    "item": ore_id})
+    for _ in range(n_total - n_ore):
         pos = _rand_free_tile(cfg, grove)
         if pos is None:
             break
         grove["forage"].append({"id": _new_id(grove), "x": pos[0], "y": pos[1],
-                                "item": random.choice(items)})
+                                "item": random.choice(common)})
 
 
 def settle_day(maps: dict, cfg: dict) -> None:

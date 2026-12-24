@@ -626,18 +626,27 @@ export function renderChatPanel(npc, ctx) {  // 重绘时保留输入草稿与�
 
 // 送礼视图：只列背包中的作物类（农产品），每次赠送 1 个
 // ctx: { inventoryItems, itemName, cropIdOf, sending, onGift(itemId), onBack }
+// M26 非作物礼物色板（向日葵/木材/石头/矿石）
+const GIFT_SWATCH = {
+  sunflower: "#f2c14e", wood: "#8a6a45", stone: "#9aa0a6", ore: "#6f9ecf",
+};
+
 export function renderGiftPanel(npc, ctx) {
+  // M26：列出背包中所有可送礼物品（4 种农产品 + 向日葵/木材/石头/矿石），树种除外
   const items = ctx.inventoryItems.filter(
-    (it) => ctx.cropIdOf(it.item_id) === it.item_id && it.count > 0);
+    (it) => ctx.giftIds.includes(it.item_id) && it.count > 0);
   const rows = items.length
-    ? items.map((it) => rowHtml({
-      title: `${ctx.itemName(it.item_id)} ×${it.count}`,
-      sub: `送给 ${npc.name}，每位 NPC 每天限收 1 份（M8）`,
-      swatch: CROP_COLORS[ctx.cropIdOf(it.item_id)] || "#999",
-      icon: cropIconPath(ctx.cropIdOf(it.item_id)),
-      right: `<button class="panel-btn" data-gift="${it.item_id}" ${ctx.sending ? "disabled" : ""}>赠送</button>`,
-    })).join("")
-    : `<div class="panel-empty">背包里没有农产品<br>收些作物再来送吧</div>`;
+    ? items.map((it) => {
+      const cropId = ctx.cropIdOf(it.item_id);
+      return rowHtml({
+        title: `${ctx.itemName(it.item_id)} ×${it.count}`,
+        sub: `送给 ${npc.name}，每位 NPC 每天限收 1 份（M8）`,
+        swatch: CROP_COLORS[cropId] || GIFT_SWATCH[it.item_id] || "#999",
+        icon: cropId ? cropIconPath(cropId) : null,
+        right: `<button class="panel-btn" data-gift="${it.item_id}" ${ctx.sending ? "disabled" : ""}>赠送</button>`,
+      });
+    }).join("")
+    : `<div class="panel-empty">背包里没有可赠送的礼物<br>收些作物或去树林采集再来吧</div>`;
   $("panel-body").innerHTML = `<div class="panel-list">${rows}</div>`
     + `<div class="panel-note"><button id="gift-back" class="panel-btn btn-secondary">返回对话</button></div>`;
   $("panel-body").querySelectorAll("[data-gift]").forEach((btn) => {

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import copy
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -6,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..core.deps import get_current_user
 from ..db.session import get_db
-from ..services import save_service
+from ..services import grove_service, save_service
 
 router = APIRouter(prefix="/api/save", tags=["存档"])
 
@@ -22,6 +23,12 @@ class SaveUpdateRequest(BaseModel):
 def read_save(current_user: dict = Depends(get_current_user),
               db: Session = Depends(get_db)):
     save = save_service.get_or_create_save(db, current_user["id"])
+    # M25 向后兼容：旧存档无 grove 字段时按初始布局生成并落库
+    maps = copy.deepcopy(save.maps)
+    if "grove" not in maps:
+        grove_service.ensure_grove(maps)
+        save.maps = maps
+        db.commit()
     return save_service.save_to_dict(save)
 
 

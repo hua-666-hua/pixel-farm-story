@@ -12,6 +12,7 @@ export const HOTBAR = [
   { kind: "seed", id: "potato_seed",  name: "土豆种子", product: "potato",  color: "#c98a4b" },
   { kind: "seed", id: "tomato_seed",  name: "番茄种子", product: "tomato",  color: "#d9453a" },
   { kind: "seed", id: "pumpkin_seed", name: "南瓜种子", product: "pumpkin", color: "#e88a2a" },
+  { kind: "seed", id: "tree_seed", name: "树种", product: null, color: "#4a7d3e" }, // M25 树林种植
 ];
 
 export const farm = {

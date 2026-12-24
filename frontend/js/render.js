@@ -1,8 +1,9 @@
 // ===== 渲染：贴图渲染（Sunnyside 素材），任一贴图缺失自动回退原色块 =====
-import { TILE, VIEW_W, VIEW_H, TILE_INFO, T, inFarmArea } from "./world.js";
+import { TILE, VIEW_W, VIEW_H, TILE_INFO, T, inFarmArea, inGroveArea, getMap } from "./world.js";
 import { player } from "./player.js";
 import { farm, facingInfo, HOTBAR } from "./farm.js";
 import { npcs, npcNear, npcFavor } from "./npc.js";
+import { grove, plantTarget } from "./grove.js";
 import { ASSET_MAP, sprite, drawEntry, drawSprite } from "./assets.js";
 
 export const camera = { x: 0, y: 0 };
@@ -81,23 +82,81 @@ export function draw(ctx, map, night) {
       } else if (t === T.SIGN) {
         // 路牌：木箱贴图底边对齐格底（失败保持底色）
         drawEntry(ctx, ASSET_MAP.props.sign, px, py + TILE - 48, 32, 48);
-      } else if (t === T.TREE) {
-        // 树：整棵树冠+树干，2 倍放大，底边对齐格底，树冠上溢相邻格
-        drawEntry(ctx, ASSET_MAP.props.tree, px + (TILE - 52) / 2, py + TILE - 68, 52, 68);
       }
-      // HOUSE/SHOP/SMITHY 由 drawBuildings 整体绘制
+      // T.TREE 改为统一树层绘制（见 drawTreesBefore/drawTreesAfter），地面格只铺底色
     }
   }
 
   drawBuildings(ctx, map);
   drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow);
   drawFacingHighlight(ctx, map);
+  drawGroveGround(ctx, map);
   drawNPCs(ctx, map);
+  drawTrees(ctx, map, true); // 树层（人物脚下方的一半：树画在人物之后）
   drawPlayer(ctx);
+  drawTrees(ctx, map, false); // 树层（人物脚上方的一半：树冠遮挡人物）
+  drawGroveHints(ctx, map);
   if (night) {
     // 夜晚整体变暗遮罩
     ctx.fillStyle = "rgba(10, 10, 40, 0.45)";
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+}
+
+// ===== 树层（M25 修复半棵树/遮挡）：按树底边纵深排序，分人物前后两批绘制 =====
+// 修复点：① 人物经过树后被树冠遮挡（此前人物永远画在树上）；② 相邻树按行排序
+// 不再互相覆盖；③ 树冠完整绘制（贴图源 26×34 已洪泛校验为完整一棵树）。
+// staticTiles：地图固定树（村庄老槐树/花园树/树林树墙）；groveTrees：存档树实体
+// （树苗缩放分档、老树偏黄褐、枯树灰褐枯木观感，树干占格碰撞在 player.js）
+function collectTrees(map) {
+  const list = [];
+  for (let row = 0; row < map.h; row++) {
+    for (let col = 0; col < map.w; col++) {
+      if (map.grid[row][col] === T.TREE) {
+        list.push({ col, row, stage: "grown", scale: 1, base: (row + 1) * TILE });
+      }
+    }
+  }
+  if (map.name === "grove") {
+    const scales = [0.35, 0.45, 0.55]; // 树苗三档（config grove.sapling.scales）
+    for (const t of grove.trees) {
+      const scale = t.stage === "sapling" ? (scales[t.sapling_stage] || 0.45) : 1;
+      list.push({ col: t.x, row: t.y, stage: t.stage, scale, base: (t.y + 1) * TILE });
+    }
+  }
+  list.sort((a, b) => a.base - b.base || a.col - b.col);
+  return list;
+}
+
+function drawOneTree(ctx, t) {
+  const px = t.col * TILE - camera.x;
+  const py = t.row * TILE - camera.y;
+  if (px < -80 || px > VIEW_W + 80 || py < -100 || py > VIEW_H + 80) return;
+  // 底边对齐格底，整体按 scale 缩放（树苗约 45%，随长档可见变大）
+  const dw = Math.round(52 * t.scale);
+  const dh = Math.round(68 * t.scale);
+  const dx = px + Math.round((TILE - dw) / 2);
+  const dy = py + TILE - dh;
+  ctx.save();
+  if (t.stage === "old") {
+    ctx.filter = "sepia(0.5) saturate(0.7) brightness(0.92)"; // 老树偏黄褐
+  } else if (t.stage === "withered") {
+    ctx.filter = "grayscale(0.8) sepia(0.3) brightness(0.72)"; // 枯树灰褐
+  }
+  const ok = drawEntry(ctx, ASSET_MAP.props.tree, dx, dy, dw, dh);
+  ctx.restore();
+  if (!ok) {
+    ctx.fillStyle = t.stage === "withered" ? "#6e6255" : "#3e7d3e";
+    ctx.fillRect(dx + dw / 2 - 6, dy + dh - 18, 12, 18);
+    ctx.fillRect(dx + 4, dy + 4, dw - 8, dh - 22);
+  }
+}
+
+function drawTrees(ctx, map, beforePlayer) {
+  // 人物脚底基线：脚底之前(base≤feet)的树画在人物后面，之后(base>feet)的树冠遮人物
+  const feet = player.y + 10;
+  for (const t of collectTrees(map)) {
+    if (beforePlayer ? t.base <= feet : t.base > feet) drawOneTree(ctx, t);
   }
 }
 
@@ -106,6 +165,97 @@ function drawGardenFlower(ctx, col, row, px, py) {
   const off = ((col * 7 + row * 13) % 3) - 1; // -1..1
   drawEntry(ctx, ASSET_MAP.props.flower, px + 10 + off * 4, py + 8 + off * 3, 16, 16);
 }
+
+// ===== 树林地面层（M25）：采集物与掉落物（画在人物之下）=====
+function drawForageIcon(ctx, item, cx, cy) {
+  const bob = Math.round(Math.sin(performance.now() / 400 + cx) * 1.5);
+  const y = cy + bob;
+  if (item === "stone") {
+    if (drawEntry(ctx, ASSET_MAP.props.stone, cx - 11, y - 8, 22, 16)) return;
+    ctx.fillStyle = "#9aa0a6";
+    ctx.fillRect(cx - 8, y - 6, 16, 10);
+    return;
+  }
+  if (item === "wood") {
+    // 木材：两段棕色原木
+    ctx.fillStyle = "#8a6a45";
+    ctx.fillRect(cx - 10, y - 5, 20, 7);
+    ctx.fillStyle = "#c9a06a";
+    ctx.fillRect(cx - 10, y - 5, 20, 2);
+    ctx.fillStyle = "#6e5433";
+    ctx.fillRect(cx - 2, y - 5, 3, 7);
+    return;
+  }
+  if (item === "tree_seed") {
+    // 树种：小种子袋（通用种子贴图优先）
+    if (drawEntry(ctx, [ASSET_MAP.ui.seed, 0, 0, 16, 16], cx - 8, y - 9, 16, 16)) return;
+    ctx.fillStyle = "#a05a2d";
+    ctx.beginPath();
+    ctx.arc(cx, y - 3, 5, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  // 向日葵：茎 + 黄瓣 + 褐芯
+  ctx.fillStyle = "#4a7d3e";
+  ctx.fillRect(cx - 1, y - 8, 2, 10);
+  ctx.fillStyle = "#f2c14e";
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * 5, y - 11 + Math.sin(a) * 5, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#7a5230";
+  ctx.beginPath();
+  ctx.arc(cx, y - 11, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawGroveGround(ctx, map) {
+  if (map.name !== "grove") return;
+  for (const f of grove.forage) drawForageIcon(ctx, f.item, f.x * TILE + TILE / 2 - camera.x, f.y * TILE + TILE / 2 + 6 - camera.y);
+  for (const d of grove.drops) drawForageIcon(ctx, d.item, d.x * TILE + TILE / 2 - camera.x, d.y * TILE + TILE / 2 + 6 - camera.y);
+}
+
+// ===== 树林提示层（M25）：种树目标格高亮 + "按 E 种树/拾取"提示 =====
+function drawGroveHints(ctx, map) {
+  if (map.name !== "grove") return;
+  // 靠近可拾取实体：头顶提示
+  const cx0 = player.x, cy0 = player.y;
+  let near = null;
+  let bestD = 44;
+  for (const kind of ["forage", "drops"]) {
+    for (const e of grove[kind]) {
+      const d = Math.hypot(cx0 - (e.x * TILE + 16), cy0 - (e.y * TILE + 16));
+      if (d < bestD) { near = e; bestD = d; }
+    }
+  }
+  ctx.font = "12px 'Microsoft YaHei', sans-serif";
+  ctx.textAlign = "center";
+  if (near) {
+    const px = near.x * TILE + 16 - camera.x;
+    const py = near.y * TILE - camera.y;
+    ctx.fillStyle = "rgba(20, 24, 32, 0.85)";
+    ctx.fillRect(px - 34, py - 24, 68, 15);
+    ctx.fillStyle = "#9ee37d";
+    ctx.fillText("按 E 拾取", px, py - 12);
+  }
+  // 手持树种且面向可种格：白色高亮 + 提示
+  const target = plantTarget();
+  if (target) {
+    const px = target.col * TILE - camera.x;
+    const py = target.row * TILE - camera.y;
+    ctx.strokeStyle = "rgba(255, 255, 210, 0.9)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(px + 1.5, py + 1.5, TILE - 3, TILE - 3);
+    ctx.fillStyle = "rgba(20, 24, 32, 0.85)";
+    ctx.fillRect(px - 12, py - 22, 56, 15);
+    ctx.fillStyle = "#ffd75e";
+    ctx.fillText("按 E 种树", px + 16, py - 10);
+  }
+  ctx.textAlign = "start";
+}
+
 
 // 建筑整体绘制：占地格内水平居中、底边对齐占地底边；失败保持瓦片底色
 function drawBuildings(ctx, map) {

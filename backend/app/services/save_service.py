@@ -9,7 +9,7 @@ from ..db.models import Save
 # 稀疏瓦片的默认状态与默认玩家出生点
 DEFAULT_TILE_STATE = "locked"
 DEFAULT_PLAYER_POS = {"map": "farm", "x": 200, "y": 150}
-VALID_MAPS = ("farm", "village")
+VALID_MAPS = ("farm", "village", "grove")
 
 # 新存档初始背包：开局赠送萝卜种子×10（spec M21，参考星露谷开局赠送防风草种子）
 INITIAL_INVENTORY = [{"item_id": "radish_seed", "count": 10}]

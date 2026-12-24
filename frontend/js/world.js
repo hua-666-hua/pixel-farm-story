@@ -68,7 +68,7 @@ function buildFarm() {
   return g;
 }
 
-// ===== 村庄（40×30）：青石板路网、杂货店、铁匠铺、广场老槐树、花园、民居、北边路牌 =====
+// ===== 村庄（40×30）：青石板路网、杂货店、铁匠铺、广场老槐树、花园、民居、北边路牌、东边树林路牌 =====
 function buildVillage() {
   const g = makeGrid(40, 30, T.GRASS);
   rect(g, 0, 15, 39, 15, T.ROAD);         // 东西主路
@@ -89,6 +89,32 @@ function buildVillage() {
   rect(g, 31, 20, 33, 22, T.HOUSE);
   rect(g, 2, 25, 5, 27, T.WATER);         // 村南池塘（沈青钓鱼点）
   g[0][20] = T.SIGN;                      // 北边路牌 → 农场
+  g[15][39] = T.SIGN;                     // 东边路牌 → 小树林
+  return g;
+}
+
+// ===== 小树林（30×20）：双层树墙围出林间空地，西边路牌回村庄 =====
+// 树冠上溢格：单层树墙在地图上边缘会被裁掉树冠（"半棵树"），故边界铺两层树
+function buildGrove() {
+  const g = makeGrid(30, 20, T.GRASS);
+  for (let col = 0; col < 30; col++) {    // 树墙：上下各两层
+    g[0][col] = T.TREE;
+    g[1][col] = T.TREE;
+    g[18][col] = T.TREE;
+    g[19][col] = T.TREE;
+  }
+  for (let row = 0; row < 20; row++) {    // 树墙：左右各两层（西边留路口）
+    g[row][0] = T.TREE;
+    g[row][1] = T.TREE;
+    g[row][28] = T.TREE;
+    g[row][29] = T.TREE;
+  }
+  rect(g, 8, 7, 12, 7, T.DIRT);           // 林间土径点缀
+  rect(g, 17, 12, 22, 12, T.DIRT);
+  g[10][0] = T.SIGN;                      // 西边路牌 → 村庄（树墙上的路口）
+  g[10][1] = T.ROAD;
+  g[10][2] = T.ROAD;
+  g[10][3] = T.ROAD;
   return g;
 }
 
@@ -104,7 +130,16 @@ export const maps = {
     name: "village",
     grid: buildVillage(),
     w: 40, h: 30,
-    signs: [{ col: 20, row: 0, to: "farm", entry: { col: 20, row: 28 } }],
+    signs: [
+      { col: 20, row: 0, to: "farm", entry: { col: 20, row: 28 } },
+      { col: 39, row: 15, to: "grove", entry: { col: 2, row: 10 } },
+    ],
+  },
+  grove: {
+    name: "grove",
+    grid: buildGrove(),
+    w: 30, h: 20,
+    signs: [{ col: 0, row: 10, to: "village", entry: { col: 38, row: 15 } }],
   },
 };
 
@@ -120,12 +155,20 @@ export function tileAt(map, col, row) {
 // 农田可开垦范围（与后端 farm_area 2..17 × 2..9 一致）
 export const FARM_AREA = { x1: 2, y1: 2, x2: 17, y2: 9 };
 
+// 树林区域（与后端 grove.area 一致；树/采集物/种树都限制在此范围内）
+export const GROVE_AREA = { x1: 4, y1: 3, x2: 25, y2: 16 };
+
 // 农舍门口（睡觉交互点，农舍 cols 30..33 / rows 4..7，门前 row 8）
 export const HOUSE_DOOR = { map: "farm", x: 31 * TILE + 16, y: 8 * TILE + 16 };
 
 export function inFarmArea(col, row) {
   return col >= FARM_AREA.x1 && col <= FARM_AREA.x2
     && row >= FARM_AREA.y1 && row <= FARM_AREA.y2;
+}
+
+export function inGroveArea(col, row) {
+  return col >= GROVE_AREA.x1 && col <= GROVE_AREA.x2
+    && row >= GROVE_AREA.y1 && row <= GROVE_AREA.y2;
 }
 
 // 切换入口格中心像素坐标

@@ -15,6 +15,7 @@ import { initUI, showLogin, showGame, updateHud, setPeriod, setDay,
 import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
          tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js";
 import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs, setNpcFavor, setNpcFavorOne } from "./npc.js";
+import { grove, setGroveFromSave, tryGroveAction } from "./grove.js";
 import { loadSprites } from "./assets.js";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
@@ -40,6 +41,12 @@ async function loadWorldConfig() {
   for (const n of world.cfg.npcs) world.npcNames[n.npc_id] = n.name;
   initNpcs(world.cfg.npcs); // NPC 走动实体（日程/坐标来自配置）
   setGrowDays(Object.fromEntries(world.cfg.crops.map((c) => [c.crop_id, c.grow_days])));
+  // M25 树林物品名（树种 + 采集物），供背包/商店/拾取提示显示
+  const g = world.cfg.grove || {};
+  if (g.tree_seed) world.itemNames[g.tree_seed.item_id] = g.tree_seed.name;
+  for (const f of (g.forage && g.forage.items) || []) {
+    world.itemNames[f.item_id] = f.name;
+  }
 }
 
 // ===== 前端时钟：白天 40 秒 → 夜晚停表（不再自动过天，天数只在睡觉时+1，M21） =====
@@ -115,13 +122,17 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-// E 键优先级：NPC 面板 > 农舍睡觉 > 农田动作
+// E 键优先级：NPC 面板 > 树林拾取/种树 > 农舍睡觉 > 农田动作
 // （地图切换改为走进出口格自动触发，不再按 E）
 function handleE(map) {
   if (isModalOpen()) return; // 面板打开期间禁用对话交互键（防连按重入）
   const npc = npcNear(player);
   if (npc) {
     openChat(npc); // 所有 NPC 统一进入对话面板（面板内可跳转商店/任务/升级）
+    return;
+  }
+  if (player.map === "grove") {
+    tryGroveAction(); // M25 树林：拾取采集物/树种、手持树种时种树
     return;
   }
   if (player.map === HOUSE_DOOR.map
@@ -473,6 +484,7 @@ function applySave(save) {
   state.gold = save.gold;
   setGold(save.gold);
   setTilesFromSave(save.maps);
+  setGroveFromSave(save.maps, world.itemNames); // M25 树林实体同步
   setInventory(save.inventory);
   setToolLevels(save.tool_levels);
   setNpcFavor(save.favor); // NPC 好感 → 头顶爱心气泡
@@ -561,4 +573,4 @@ loadSprites(); // 贴图异步加载，逐张就绪后渲染自动切换（失�
 tryResumeWithToken();
 
 // 调试/自测钩子（控制台可用：__dbg.player / __dbg.farm / __dbg.state）
-window.__dbg = { player, clock, farm, state, world, npcs };
+window.__dbg = { player, clock, farm, state, world, npcs, grove };

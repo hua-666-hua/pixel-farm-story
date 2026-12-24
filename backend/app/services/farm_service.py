@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from .save_service import load_world_config
+from . import grove_service
 
 # 白天末段提前量：距一天结束不足 5 秒即视为"白天末段"，允许睡觉（spec M3/M4）
 SLEEP_GRACE_SECONDS = 5
@@ -190,6 +191,8 @@ def sleep(db: Session, save, elapsed_seconds: int, faint: bool = False) -> dict:
                 tile["stage"] = tile.get("stage", 0) + 1
                 if tile["stage"] >= grow_days.get(tile["crop"], 10**9):
                     tile["mature"] = True
+    save.maps = maps
+    grove_service.settle_day(maps, cfg)  # M25 树林结算：树生命周期/树种掉落/采集物刷新
     save.maps = maps
     save.day += 1
     save.period = "day"

@@ -1,6 +1,7 @@
 // ===== 玩家：位置、朝向、行走动画；帧率无关移动 + 分轴 tile/建筑碰撞 =====
 import { TILE, tileAt, isSolid, getMap } from "./world.js";
 import { buildingSolidRects } from "./assets.js";
+import { trunkSolidAt } from "./grove.js";
 import { moveAxis } from "./input.js";
 
 export const SPEED = 160; // px/s
@@ -33,6 +34,7 @@ function collides(x, y, map) {
   for (const [px, py] of points) {
     const t = tileAt(map, Math.floor(px / TILE), Math.floor(py / TILE));
     if (isSolid(t)) return true;
+    if (trunkSolidAt(map.name, px, py)) return true; // M25 树林树干占格
   }
   // 建筑空气墙（视觉底边占地，与渲染共用 buildingSpots.collision 声明）
   const rects = buildingSolidRects(map.name);

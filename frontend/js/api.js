@@ -106,6 +106,15 @@ export function upgradeTool(toolId) {
   return apiFetch("/api/game/upgrade", { method: "POST", auth: true, body: { tool_id: toolId } });
 }
 
+// ===== 小树林（M25）：种树 / 拾取 =====
+export function grovePlant(x, y) {
+  return apiFetch("/api/grove/plant", { method: "POST", auth: true, body: { x, y } });
+}
+
+export function grovePickup(kind, id) {
+  return apiFetch("/api/grove/pickup", { method: "POST", auth: true, body: { kind, id } });
+}
+
 // ===== NPC 智能体对话（gift_item_id：送礼通道，可空） =====
 export function npcChat(npcId, message, giftItemId = null) {
   return apiFetch("/api/npc/chat", {

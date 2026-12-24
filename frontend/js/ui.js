@@ -127,6 +127,101 @@ export function updateHotbar(hotbar, toolIndex, seedCountFn) {
   refreshPanel();
 }
 
+// ===== 昼夜转盘（HUD 时间指示器）：整圈 = 一天 =====
+// 白天段（day_duration 占比）暖金底盘+太阳沿弧移动，夜晚段深蓝+月亮；
+// 角度 = elapsed/(day+night)×360°，可睡觉时段呼吸绿光+Zzz，夜晚整盘变暗
+const dial = { ctx: null, dayDur: 40, nightDur: 20, elapsed: 0, night: false, timer: null };
+
+export function initDayDial(dayDur, nightDur) {
+  dial.dayDur = dayDur;
+  dial.nightDur = nightDur;
+  if (dial.timer) return; // 防重复 setInterval（重复登录）
+  dial.ctx = $("dial-canvas").getContext("2d");
+  dial.timer = setInterval(drawDayDial, 250); // 每秒 4 次节流重绘，开销可忽略
+}
+
+// main.js 每帧传值（纯赋值无开销），重绘由定时器节流
+export function updateDayDial(elapsed, night) {
+  dial.elapsed = elapsed;
+  dial.night = night;
+}
+
+function drawDayDial() {
+  const ctx = dial.ctx;
+  if (!ctx) return;
+  const S = 96, c = S / 2, R = 42;
+  const total = dial.dayDur + dial.nightDur;
+  const TAU = Math.PI * 2;
+  const start = -Math.PI / 2; // 顶部 0 点起顺时针
+  const dayEnd = start + (dial.dayDur / total) * TAU;
+  ctx.clearRect(0, 0, S, S);
+
+  // 环形底盘：白天段暖金 / 夜晚段深蓝
+  ctx.lineCap = "butt";
+  ctx.beginPath();
+  ctx.arc(c, c, R, start, dayEnd);
+  ctx.strokeStyle = dial.night ? "#8a7434" : "#e8b64c";
+  ctx.lineWidth = 9;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(c, c, R, dayEnd, start + TAU);
+  ctx.strokeStyle = "#2c3e6b";
+  ctx.stroke();
+
+  // 内盘
+  ctx.beginPath();
+  ctx.arc(c, c, R - 6, 0, TAU);
+  ctx.fillStyle = dial.night ? "#1c2a4f" : "#5a4726";
+  ctx.fill();
+
+  // 顶部 0 点刻度（一天起点）
+  ctx.strokeStyle = "rgba(255,255,255,0.6)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(c, c - R + 2);
+  ctx.lineTo(c, c - R + 8);
+  ctx.stroke();
+
+  // 太阳/月亮沿弧移动：elapsed 0~total 映射整圈
+  const frac = Math.min(Math.max(dial.elapsed / total, 0), 1);
+  const ang = start + frac * TAU;
+  const ix = c + Math.cos(ang) * (R - 6);
+  const iy = c + Math.sin(ang) * (R - 6);
+  if (dial.night) {
+    // 月亮：银白圆 + 内切缺口
+    ctx.fillStyle = "#dfe6f5";
+    ctx.beginPath();
+    ctx.arc(ix, iy, 6, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#1c2a4f";
+    ctx.beginPath();
+    ctx.arc(ix - 2.5, iy - 2, 5, 0, TAU);
+    ctx.fill();
+  } else {
+    // 太阳：金色圆 + 8 道光芒
+    ctx.fillStyle = "#ffd75e";
+    ctx.beginPath();
+    ctx.arc(ix, iy, 6, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = "#ffb020";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      ctx.beginPath();
+      ctx.moveTo(ix + Math.cos(a) * 8, iy + Math.sin(a) * 8);
+      ctx.lineTo(ix + Math.cos(a) * 11, iy + Math.sin(a) * 11);
+      ctx.stroke();
+    }
+  }
+
+  // 状态类：可睡觉绿光+Zzz（仅白天最后 5 秒窗口）/ 夜晚变暗
+  const el = $("day-dial");
+  const canSleep = !dial.night && dial.elapsed >= dial.dayDur - 5;
+  el.classList.toggle("sleep-ok", canSleep);
+  $("dial-zzz").hidden = !canSleep;
+  el.classList.toggle("night", dial.night);
+}
+
 // ===== toast（动作失败显示后端 detail）=====
 let toastTimer = null;
 export function toast(msg) {

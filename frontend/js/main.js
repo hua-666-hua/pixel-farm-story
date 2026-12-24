@@ -11,7 +11,7 @@ import { initUI, showLogin, showGame, updateHud, setPeriod, setDay,
          setGold, setSleepyHint, openPanel, closePanel, refreshPanel,
          renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal,
          renderBackpackPanel, renderChatPanel, renderGiftPanel,
-         showFaintOverlay, hideFaintOverlay, spawnFadeIn } from "./ui.js";
+         showFaintOverlay, hideFaintOverlay, spawnFadeIn, initDayDial, updateDayDial } from "./ui.js";
 import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
          tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js";
 import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs } from "./npc.js";
@@ -84,6 +84,7 @@ function loop(now) {
     checkAutoMapSwitch(getMap(player.map)); // 走进出口格自动过图（含防抖）
     updateClock(dt);
     updateNpcs(dt, clock.period); // NPC 踱步/夜晚归所
+    updateDayDial(clock.elapsed, clock.period === "night"); // 昼夜转盘传值（重绘节流在 ui 层）
   }
   const map = getMap(player.map);
   updateCamera(map);
@@ -500,6 +501,8 @@ async function startGame(save) {
   try { await fetchTasks(); } catch { /* "!"标记下次打开面板时再取 */ }
   spawnAt(); // 统一出生在农舍门口（不用存档 player_pos）
   spawnFadeIn(); // 出生瞬间 0.5s 淡入
+  const tcfg = world.cfg.time || {};
+  initDayDial(tcfg.day_duration || 40, tcfg.night_duration || 20); // 昼夜转盘（时长来自 config）
   updateHud(save);
   applySave(save);
   // 与存档时段衔接：夜晚存档停在夜晚，等待睡觉过日（M21）

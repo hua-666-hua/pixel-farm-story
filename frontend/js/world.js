@@ -1,0 +1,120 @@
+// ===== 世界：tile 常量/色值表、两张地图数据、碰撞属性、路牌与切换点 =====
+// 结构上预留 image 字段，后续贴图阶段只改 TILE_INFO，不动渲染逻辑。
+export const TILE = 32;
+export const VIEW_W = 960;
+export const VIEW_H = 600;
+
+export const T = {
+  GRASS: 0,   // 草地
+  DIRT: 1,    // 泥土
+  WATER: 2,   // 水
+  ROAD: 3,    // 道路
+  HOUSE: 4,   // 房屋
+  FIELD: 5,   // 农田区（待垦）
+  SHOP: 6,    // 杂货店
+  SMITHY: 7,  // 铁匠铺
+  PLAZA: 8,   // 广场
+  GARDEN: 9,  // 花园
+  SIGN: 10,   // 路牌
+  TREE: 11,   // 树（广场老槐树/花园点缀，solid）
+};
+
+// 色值表（纯色块阶段）；solid=不可通行
+export const TILE_INFO = {
+  [T.GRASS]:  { name: "草地",   color: "#7ec850", solid: false, image: null },
+  [T.DIRT]:   { name: "泥土",   color: "#b8945f", solid: false, image: null },
+  [T.WATER]:  { name: "水",     color: "#4a90d9", solid: true,  image: null },
+  [T.ROAD]:   { name: "道路",   color: "#c9b28a", solid: false, image: null },
+  [T.HOUSE]:  { name: "房屋",   color: "#a0522d", solid: true,  image: null },
+  [T.FIELD]:  { name: "农田区", color: "#e8d8a0", solid: false, image: null },
+  [T.SHOP]:   { name: "杂货店", color: "#f2c14e", solid: true,  image: null },
+  [T.SMITHY]: { name: "铁匠铺", color: "#8a8a8a", solid: true,  image: null },
+  [T.PLAZA]:  { name: "广场",   color: "#d9d0b8", solid: false, image: null },
+  [T.GARDEN]: { name: "花园",   color: "#b6e3a1", solid: false, image: null },
+  [T.SIGN]:   { name: "路牌",   color: "#6b4a2f", solid: true,  image: null },
+  [T.TREE]:   { name: "树",     color: "#3e7d3e", solid: true,  image: null },
+};
+
+export function isSolid(t) {
+  return !!(TILE_INFO[t] && TILE_INFO[t].solid);
+}
+
+function makeGrid(w, h, fill) {
+  return Array.from({ length: h }, () => Array.from({ length: w }, () => fill));
+}
+
+function rect(grid, x1, y1, x2, y2, t) {
+  for (let row = y1; row <= y2; row++) {
+    for (let col = x1; col <= x2; col++) {
+      if (grid[row] && grid[row][col] !== undefined) grid[row][col] = t;
+    }
+  }
+}
+
+// ===== 农场（40×30）：西侧小河、农田区（与后端 farm_area 2..17×2..9 对齐）、农舍、南边路牌 =====
+function buildFarm() {
+  const g = makeGrid(40, 30, T.GRASS);
+  rect(g, 0, 0, 1, 29, T.WATER);          // 西侧小河
+  rect(g, 2, 2, 17, 9, T.FIELD);          // 农田区（可开垦范围与后端一致）
+  rect(g, 30, 4, 33, 7, T.HOUSE);         // 农舍（内有床，后续睡觉用）
+  rect(g, 2, 10, 34, 10, T.ROAD);         // 横向小路
+  rect(g, 20, 11, 20, 29, T.ROAD);        // 纵向小路通向南边路牌
+  rect(g, 18, 5, 19, 5, T.DIRT);          // 泥土点缀
+  rect(g, 22, 14, 23, 15, T.DIRT);
+  rect(g, 10, 14, 11, 15, T.DIRT);
+  g[29][20] = T.SIGN;                     // 南边路牌 → 村庄
+  return g;
+}
+
+// ===== 村庄（40×30）：青石板路网、杂货店、铁匠铺、广场老槐树、花园、民居、北边路牌 =====
+function buildVillage() {
+  const g = makeGrid(40, 30, T.GRASS);
+  rect(g, 0, 15, 39, 15, T.ROAD);         // 东西主路
+  rect(g, 20, 0, 20, 15, T.ROAD);         // 纵向主路通向北边路牌
+  rect(g, 8, 9, 8, 15, T.ROAD);           // 通往杂货店
+  rect(g, 26, 9, 26, 15, T.ROAD);         // 通往铁匠铺
+  rect(g, 7, 5, 11, 9, T.SHOP);           // 皮氏杂货
+  rect(g, 24, 5, 28, 9, T.SMITHY);        // 克林铁匠铺
+  rect(g, 14, 11, 19, 14, T.PLAZA);       // 村广场
+  g[12][16] = T.TREE;                     // 老槐树
+  g[12][17] = T.TREE;
+  rect(g, 29, 11, 35, 15, T.GARDEN);      // 艾姨的花园
+  g[12][31] = T.TREE;
+  g[13][33] = T.TREE;
+  rect(g, 3, 20, 5, 22, T.HOUSE);         // 村民住所
+  rect(g, 12, 20, 14, 22, T.HOUSE);
+  rect(g, 22, 19, 24, 21, T.HOUSE);
+  rect(g, 31, 20, 33, 22, T.HOUSE);
+  g[0][20] = T.SIGN;                      // 北边路牌 → 农场
+  return g;
+}
+
+// maps[名称].signs：站在路牌附近按 E → 切换到 to 地图的 entry 格中心
+export const maps = {
+  farm: {
+    name: "farm",
+    grid: buildFarm(),
+    w: 40, h: 30,
+    signs: [{ col: 20, row: 29, to: "village", entry: { col: 20, row: 2 } }],
+  },
+  village: {
+    name: "village",
+    grid: buildVillage(),
+    w: 40, h: 30,
+    signs: [{ col: 20, row: 0, to: "farm", entry: { col: 20, row: 28 } }],
+  },
+};
+
+export function getMap(name) {
+  return maps[name] || maps.farm;
+}
+
+export function tileAt(map, col, row) {
+  if (row < 0 || row >= map.h || col < 0 || col >= map.w) return T.WATER; // 边界外视为不可通行
+  return map.grid[row][col];
+}
+
+// 切换入口格中心像素坐标
+export function entryPos(mapName, col, row) {
+  return { x: col * TILE + TILE / 2, y: row * TILE + TILE / 2 };
+}

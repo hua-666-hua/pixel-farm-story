@@ -11,6 +11,7 @@
 - **认证**：除"公共数据"外均需 JWT；请求头 `Authorization: Bearer <token>`。
 - **数据格式**：请求与响应均为 JSON。
 - **金币**：整数，禁止浮点。
+- **CORS**：后端开启 CORS 白名单，允许前端本地静态服务器 `http://127.0.0.1:5500`（含 localhost）跨域访问；前端换端口部署时需同步修改 `backend/app/main.py` 的 `allow_origins`。
 - **错误结构**：统一 `{"detail": "错误原因中文描述"}`。
 - **错误码语义**：
   - `401` 未登录 / token 无效或过期

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>望丰村</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 登录/注册页（DOM 表单层） -->
+  <div id="login-page">
+    <div class="login-card">
+      <h1>望丰村</h1>
+      <p class="login-sub">像素农场生活模拟</p>
+      <div class="form-row">
+        <label for="inp-user">用户名</label>
+        <input id="inp-user" type="text" autocomplete="username" placeholder="至少 2 个字符">
+      </div>
+      <div class="form-row">
+        <label for="inp-pass">密码</label>
+        <input id="inp-pass" type="password" autocomplete="current-password" placeholder="至少 6 位">
+      </div>
+      <div id="auth-error" class="auth-error" hidden></div>
+      <div class="btn-row">
+        <button id="btn-login" type="button">登录</button>
+        <button id="btn-register" type="button" class="btn-secondary">注册</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 游戏页：canvas 游戏层 + DOM HUD 覆盖层 -->
+  <div id="game-page" hidden>
+    <div class="game-wrap">
+      <canvas id="game" width="960" height="600"></canvas>
+      <div id="hud">
+        <span id="hud-gold">金币 0</span>
+        <span id="hud-day">第 1 天 · 白天</span>
+        <button id="btn-logout" type="button">退出</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

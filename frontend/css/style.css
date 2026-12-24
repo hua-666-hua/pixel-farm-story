@@ -1,0 +1,144 @@
+/* ===== 通用 ===== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* hidden 属性必须生效（页面切换依赖它） */
+[hidden] { display: none !important; }
+
+body {
+  font-family: "Microsoft YaHei", sans-serif;
+  background: #1e2430;
+  color: #eee;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+button {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+/* ===== 登录页 ===== */
+#login-page { width: 100%; display: flex; justify-content: center; }
+
+.login-card {
+  background: #2a3242;
+  border: 1px solid #3d4757;
+  border-radius: 10px;
+  padding: 32px 40px;
+  width: 320px;
+}
+
+.login-card h1 {
+  font-size: 26px;
+  text-align: center;
+  color: #f2c14e;
+  letter-spacing: 4px;
+}
+
+.login-sub {
+  text-align: center;
+  color: #8a94a6;
+  font-size: 13px;
+  margin: 6px 0 22px;
+}
+
+.form-row { margin-bottom: 14px; }
+
+.form-row label {
+  display: block;
+  font-size: 13px;
+  color: #aab3c2;
+  margin-bottom: 5px;
+}
+
+.form-row input {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #3d4757;
+  border-radius: 6px;
+  background: #1e2430;
+  color: #eee;
+  font-size: 14px;
+  outline: none;
+}
+
+.form-row input:focus { border-color: #f2c14e; }
+
+.auth-error {
+  background: #3a2530;
+  border: 1px solid #a0455a;
+  color: #ff9db0;
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+}
+
+.btn-row { display: flex; gap: 10px; }
+
+.btn-row button {
+  flex: 1;
+  padding: 10px 0;
+  border: none;
+  border-radius: 6px;
+  background: #f2c14e;
+  color: #333;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.btn-row button.btn-secondary {
+  background: #3d4757;
+  color: #eee;
+}
+
+.btn-row button:disabled { opacity: 0.6; cursor: wait; }
+
+/* ===== 游戏页 ===== */
+#game-page { width: 100%; display: flex; justify-content: center; }
+
+.game-wrap { position: relative; }
+
+#game {
+  display: block;
+  background: #222;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  border: 2px solid #3d4757;
+  border-radius: 4px;
+}
+
+/* HUD：DOM 覆盖层，浮于 canvas 上方 */
+#hud {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  pointer-events: none;
+}
+
+#hud span {
+  background: rgba(20, 24, 32, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 14px;
+}
+
+#hud #btn-logout {
+  margin-left: auto;
+  pointer-events: auto;
+  background: rgba(20, 24, 32, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #eee;
+  border-radius: 6px;
+  padding: 5px 14px;
+  font-size: 13px;
+}
+
+#hud #btn-logout:hover { background: rgba(160, 69, 90, 0.85); }

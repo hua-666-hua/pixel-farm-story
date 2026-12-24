@@ -1,6 +1,7 @@
-// ===== NPC：走动实体（日程/坐标来自 world config），白天踱步/巡逻、夜晚归所静止 =====
+// ===== NPC：走动实体（日程/坐标来自 world config），白天踱步/巡逻、夜晚归所后淡出 =====
 // 配色比玩家（#3b6fd9）更醒目；panel/extra 为按 E 对话面板里的功能入口
 import { TILE, getMap, tileAt, isSolid } from "./world.js";
+import { pointInBuilding } from "./assets.js";
 
 const META = {
   pi_ye:  { color: "#f2c14e", panel: "shop",  extraLabel: "打开商店" },
@@ -32,6 +33,8 @@ export function initNpcs(cfgNpcs) {
       waitT: 1 + Math.random() * 2,   // 到达后停留秒数
       roamIndex: 0,
       moving: false, animT: 0, facing: "down",
+      alpha: 1,        // 显示透明度（夜晚到门口淡出、白天淡入）
+      lastPeriod: "day",
     });
   }
 }
@@ -47,6 +50,7 @@ export function setOfferedNpcs(tasks) {
 export function npcNear(player, radius = 48) {
   for (const npc of npcs) {
     if (npc.map !== player.map) continue;
+    if (npc.alpha <= 0.1) continue; // 已淡出（夜晚进屋）不可交互
     if (Math.hypot(player.x - npc.x, player.y - npc.y) <= radius) return npc;
   }
   return null;
@@ -56,19 +60,38 @@ export function npcNear(player, radius = 48) {
 export function updateNpcs(dt, period) {
   for (const npc of npcs) {
     npc.isOffered = offeredNpcIds.has(npc.npc_id); // 供渲染"!"标记
+    // 时段切换：白天从门口淡入并走向日程点；夜晚走向住所淡出
+    if (period !== npc.lastPeriod) {
+      if (period === "day" && npc.day) {
+        npc.targetX = npc.day.x;
+        npc.targetY = npc.day.y;
+        npc.alpha = 0; // 从门口淡入
+      }
+      npc.lastPeriod = period;
+    }
     updateNpc(npc, dt, period);
   }
 }
 
+const FADE_SPEED = 1.5; // 淡入淡出速率（透明度/秒）
+
 function updateNpc(npc, dt, period) {
   const arrived = Math.hypot(npc.x - npc.targetX, npc.y - npc.targetY) < 2;
   if (period === "night" && npc.night) {
-    // 夜晚：目标固定为住所位置，走回后静止
+    // 夜晚：目标固定为住所位置，走回后淡出消失
     npc.targetX = npc.night.x;
     npc.targetY = npc.night.y;
-  } else if (period === "day" && npc.day && arrived) {
-    npc.waitT -= dt;
-    if (npc.waitT <= 0) pickWanderTarget(npc);
+    if (arrived) {
+      npc.alpha = Math.max(0, npc.alpha - FADE_SPEED * dt);
+      npc.moving = false;
+      return;
+    }
+  } else if (period === "day") {
+    npc.alpha = Math.min(1, npc.alpha + FADE_SPEED * dt); // 白天淡入
+    if (npc.day && arrived) {
+      npc.waitT -= dt;
+      if (npc.waitT <= 0) pickWanderTarget(npc);
+    }
   }
 
   const dx = npc.targetX - npc.x;
@@ -88,7 +111,8 @@ function updateNpc(npc, dt, period) {
   }
 }
 
-// 白天目标选择：有 roam 点则往返巡逻，否则在日程点附近小范围随机踱步（避开不可通行格）
+// 白天目标选择：有 roam 点则往返巡逻，否则在日程点附近小范围随机踱步
+// （避开不可通行格与建筑空气墙）
 function pickWanderTarget(npc) {
   const day = npc.day;
   if (day.roam && day.roam.length > 1) {
@@ -99,7 +123,7 @@ function pickWanderTarget(npc) {
     return;
   }
   const radius = day.wander_radius || 48;
-  const map = getMap(day.map || npc.map);
+  const mapName = day.map || npc.map;
   for (let tries = 0; tries < 6; tries++) {
     const ang = Math.random() * Math.PI * 2;
     const d = 12 + Math.random() * Math.max(radius - 12, 8);
@@ -107,7 +131,7 @@ function pickWanderTarget(npc) {
     const ty = day.y + Math.sin(ang) * d;
     const col = Math.floor(tx / TILE);
     const row = Math.floor(ty / TILE);
-    if (!isSolid(tileAt(map, col, row))) {
+    if (!isSolid(tileAt(getMap(mapName), col, row)) && !pointInBuilding(mapName, tx, ty)) {
       npc.targetX = tx;
       npc.targetY = ty;
       break;

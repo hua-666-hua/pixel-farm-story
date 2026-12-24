@@ -151,10 +151,17 @@ def harvest(db: Session, save, x: int, y: int) -> dict:
     return {"tiles": [tile], "inventory": save.inventory}
 
 
-def sleep(db: Session, save, elapsed_seconds: int) -> dict:
+def sleep(db: Session, save, elapsed_seconds: int, faint: bool = False) -> dict:
     cfg = load_world_config()
     day_duration = cfg["time"]["day_duration"]
-    if elapsed_seconds < day_duration - SLEEP_GRACE_SECONDS:
+    faint_cfg = cfg["time"].get("faint_after_night_seconds", 40)
+    penalty_cfg = cfg["time"].get("faint_penalty_gold", 20)
+    if faint:
+        # 晕倒入睡：仅夜晚允许（elapsed ≥ day_duration 即客户端已入夜，
+        # 服务端存档 period 仅在睡觉时更新，不能作为入夜依据）
+        if elapsed_seconds < day_duration:
+            raise HTTPException(status_code=409, detail="晕倒只能在夜晚发生")
+    elif elapsed_seconds < day_duration - SLEEP_GRACE_SECONDS:
         raise HTTPException(status_code=409,
                             detail="时间尚早，还不能睡觉（白天末段或夜晚才可睡觉）")
     now = time.time()
@@ -177,5 +184,14 @@ def sleep(db: Session, save, elapsed_seconds: int) -> dict:
     save.day += 1
     save.period = "day"
     save.last_sleep_at = now
+    penalty_gold = 0
+    if faint:  # 晕倒罚金：扣 20 金，不足扣到 0
+        penalty_gold = min(penalty_cfg, save.gold)
+        save.gold = max(0, save.gold - penalty_cfg)
     db.commit()  # 睡觉结算即强制存档（D1）
-    return {"day": save.day, "period": save.period, "maps": save.maps}
+    resp = {"day": save.day, "period": save.period, "maps": save.maps}
+    if faint:
+        resp["faint"] = True
+        resp["penalty_gold"] = penalty_gold
+        resp["gold"] = save.gold
+    return resp

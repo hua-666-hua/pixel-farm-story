@@ -30,7 +30,7 @@ const GROUND_KEYS = {
   [T.DIRT]: "dirt",
   [T.WATER]: "water",
   [T.ROAD]: "road",
-  [T.FIELD]: "field",
+  [T.FIELD]: "grass", // 农田区待垦格 = 草地底 + 杂草石子点缀（locked 辨认）
   [T.PLAZA]: "plaza",
   [T.GARDEN]: "grass", // 花园 = 草地 + 花朵点缀
 };
@@ -82,8 +82,8 @@ export function draw(ctx, map, night) {
         // 路牌：木箱贴图底边对齐格底（失败保持底色）
         drawEntry(ctx, ASSET_MAP.props.sign, px, py + TILE - 48, 32, 48);
       } else if (t === T.TREE) {
-        // 树：1.5 倍放大，底边对齐格底，树冠上溢相邻格
-        drawEntry(ctx, ASSET_MAP.props.tree, px + (TILE - 56) / 2, py + TILE - 81, 56, 81);
+        // 树：整棵树冠+树干，2 倍放大，底边对齐格底，树冠上溢相邻格
+        drawEntry(ctx, ASSET_MAP.props.tree, px + (TILE - 52) / 2, py + TILE - 68, 52, 68);
       }
       // HOUSE/SHOP/SMITHY 由 drawBuildings 整体绘制
     }
@@ -122,7 +122,7 @@ function drawBuildings(ctx, map) {
   }
 }
 
-// 农田瓦片：soil 贴图区分耕地/湿土/播种；作物贴图底边中心对齐地块
+// 农田瓦片：locked 草地+杂草石子；soil 贴图区分耕地/湿土/播种；作物贴图底边中心对齐
 function drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow) {
   if (map.name !== "farm") return;
   const sx = camera.x, sy = camera.y;
@@ -130,19 +130,23 @@ function drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow) {
     for (let col = Math.max(startCol, 0); col <= endCol; col++) {
       if (!inFarmArea(col, row)) continue;
       const t = farm.tiles[`${col},${row}`];
-      if (!t) continue; // locked 显示农田区底色即可
       const px = col * TILE - sx;
       const py = row * TILE - sy;
+      if (!t) { // locked：杂草石子点缀，一眼分辨未开垦
+        drawLockedDeco(ctx, col, row, px, py);
+        continue;
+      }
       if (t.state === "tilled") {
         // soil：无作物 00(干)/01(湿)，有作物 03(干)/04(湿)
         const soilKey = t.crop ? (t.watered ? "04" : "03") : (t.watered ? "01" : "00");
         if (!drawEntry(ctx, ASSET_MAP.soil[soilKey], px, py + 4, TILE, 24)) {
           ctx.fillStyle = "#8a6a45";
           ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
-          if (t.watered) {
-            ctx.fillStyle = "#5e4a30"; // 当日湿土
-            ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
-          }
+        }
+        if (t.watered) {
+          // 湿土加深色湿渍，干/湿一眼可辨
+          ctx.fillStyle = "rgba(30, 45, 90, 0.22)";
+          ctx.fillRect(px, py + 4, TILE, 24);
         }
       }
       if (t.crop && !t.mature) drawCrop(ctx, t, px, py, 0);
@@ -163,6 +167,18 @@ function drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow) {
         }
       }
     }
+  }
+}
+
+// locked 格点缀：按格子坐标确定性散布杂草/石子（约 1/3 格有点缀，不闪动）
+function drawLockedDeco(ctx, col, row, px, py) {
+  const v = (col * 7 + row * 13) % 5;
+  if (v >= 2) return; // 3/5 的格子保持纯草地
+  const off = ((col * 5 + row * 3) % 3) - 1; // -1..1
+  if (v === 0) {
+    drawEntry(ctx, ASSET_MAP.props.tuft, px + 9 + off * 5, py + 10 + off * 3, 10, 8);
+  } else {
+    drawEntry(ctx, ASSET_MAP.props.stone, px + 8 + off * 4, py + 12 + off * 2, 14, 10);
   }
 }
 
@@ -190,14 +206,26 @@ function drawCrop(ctx, t, px, py, bob) {
   );
 }
 
-// 面向格高亮（farm 地图农田区内）
+// 面向格高亮（farm 地图农田区内）：手持锄头时对可开垦格显示微光描边，其余保持黄色高亮
 function drawFacingHighlight(ctx, map) {
   if (map.name !== "farm") return;
   const { col, row, inArea } = facingInfo();
   if (!inArea) return;
-  ctx.strokeStyle = "rgba(255, 235, 150, 0.9)";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(col * TILE - camera.x + 1, row * TILE - camera.y + 1, TILE - 2, TILE - 2);
+  const px = col * TILE - camera.x;
+  const py = row * TILE - camera.y;
+  const held = HOTBAR[farm.toolIndex];
+  if (held && held.id === "hoe" && !farm.tiles[`${col},${row}`]) {
+    const pulse = 0.55 + Math.sin(performance.now() / 220) * 0.25; // 微光呼吸
+    ctx.fillStyle = `rgba(255, 255, 190, ${0.10 + pulse * 0.10})`;
+    ctx.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+    ctx.strokeStyle = `rgba(255, 255, 210, ${pulse})`;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(px + 1.5, py + 1.5, TILE - 3, TILE - 3);
+  } else {
+    ctx.strokeStyle = "rgba(255, 235, 150, 0.9)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(px + 1, py + 1, TILE - 2, TILE - 2);
+  }
 }
 
 // 人物双层精灵：身体层 + 头发层同帧叠加；条带默认朝右，左向水平翻转，上下复用侧面帧
@@ -225,7 +253,8 @@ function drawChar(ctx, x, y, facing, moving, animT, hairId) {
   return ok;
 }
 
-// 村庄 NPC：精灵（身体+头发）+ 名牌；靠近时"按E对话"，可接任务头顶"!"
+// 村庄 NPC：精灵（身体+头发）+ 主题色名牌；靠近时"按E对话"，可接任务头顶"!"
+// 夜晚到门口淡出消失（alpha→0，名牌/"!"一并隐藏），白天从门口淡入
 function drawNPCs(ctx, map) {
   if (map.name !== "village") return;
   const near = npcNear(player);
@@ -233,7 +262,10 @@ function drawNPCs(ctx, map) {
     const px = Math.round(npc.x - camera.x);
     const py = Math.round(npc.y - camera.y);
     if (px < -40 || px > VIEW_W + 40 || py < -40 || py > VIEW_H + 40) continue;
+    if (npc.alpha <= 0) continue; // 已进屋：整体不绘制
 
+    ctx.save();
+    ctx.globalAlpha = npc.alpha;
     ctx.fillStyle = "rgba(0,0,0,0.25)";
     ctx.beginPath();
     ctx.ellipse(px, py + 8, 10, 4, 0, 0, Math.PI * 2);
@@ -255,11 +287,11 @@ function drawNPCs(ctx, map) {
       ctx.fill();
     }
 
-    // 名牌（抬高给"按E对话"提示留位）
-    ctx.fillStyle = "rgba(20, 24, 32, 0.75)";
+    // 主题色名牌（抬高给"按E对话"提示留位）
+    ctx.fillStyle = npc.color; // 主题色底，便于远看区分 NPC
     const label = `${npc.name}·${npc.role}`;
     ctx.fillRect(px - 34, py - 46, 68, 13);
-    ctx.fillStyle = "#ffe9a8";
+    ctx.fillStyle = "rgba(24, 28, 38, 0.95)";
     ctx.font = "11px 'Microsoft YaHei', sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(label, px, py - 36);
@@ -288,6 +320,7 @@ function drawNPCs(ctx, map) {
       ctx.fillText("!", px + 12, py - 30);
     }
     ctx.textAlign = "start";
+    ctx.restore();
   }
 }
 

@@ -20,15 +20,17 @@ export const T = {
 };
 
 // 色值表（纯色块阶段）；solid=不可通行
+// 建筑格（HOUSE/SHOP/SMITHY）不再按 tile 实心：碰撞由 ASSET_MAP.buildingSpots
+// 的 collision 空气墙声明接管（贴墙可走，见 player.js/npc.js）
 export const TILE_INFO = {
   [T.GRASS]:  { name: "草地",   color: "#7ec850", solid: false, image: null },
   [T.DIRT]:   { name: "泥土",   color: "#b8945f", solid: false, image: null },
   [T.WATER]:  { name: "水",     color: "#4a90d9", solid: true,  image: null },
   [T.ROAD]:   { name: "道路",   color: "#c9b28a", solid: false, image: null },
-  [T.HOUSE]:  { name: "房屋",   color: "#a0522d", solid: true,  image: null },
+  [T.HOUSE]:  { name: "房屋",   color: "#a0522d", solid: false, image: null },
   [T.FIELD]:  { name: "农田区", color: "#e8d8a0", solid: false, image: null },
-  [T.SHOP]:   { name: "杂货店", color: "#f2c14e", solid: true,  image: null },
-  [T.SMITHY]: { name: "铁匠铺", color: "#8a8a8a", solid: true,  image: null },
+  [T.SHOP]:   { name: "杂货店", color: "#f2c14e", solid: false, image: null },
+  [T.SMITHY]: { name: "铁匠铺", color: "#8a8a8a", solid: false, image: null },
   [T.PLAZA]:  { name: "广场",   color: "#d9d0b8", solid: false, image: null },
   [T.GARDEN]: { name: "花园",   color: "#b6e3a1", solid: false, image: null },
   [T.SIGN]:   { name: "路牌",   color: "#6b4a2f", solid: true,  image: null },

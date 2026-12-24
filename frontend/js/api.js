@@ -73,8 +73,8 @@ export function farmAction(action, body) {
   return apiFetch(`/api/farm/${action}`, { method: "POST", auth: true, body });
 }
 
-export function gameSleep(elapsedSeconds) {
-  return apiFetch("/api/game/sleep", { method: "POST", auth: true, body: { elapsed_seconds: elapsedSeconds } });
+export function gameSleep(elapsedSeconds, faint = false) {
+  return apiFetch("/api/game/sleep", { method: "POST", auth: true, body: { elapsed_seconds: elapsedSeconds, faint } });
 }
 
 // ===== 经济闭环（商店/任务/工具升级/世界配置） =====

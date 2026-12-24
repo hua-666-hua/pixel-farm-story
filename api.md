@@ -302,7 +302,7 @@
 | 方法 | `POST` |
 | 路径 | `/api/game/sleep` |
 | 功能 | 睡觉过日：天数 +1 → 结算作物生长（仅 `watered=true` 且未成熟的地块 `stage`+1，达到 `grow_days` 标记 `mature`，spec D3）→ 重置所有 `watered` 标记 → `period=day` → 强制存档（D1） |
-| 请求参数 | `{"elapsed_seconds": 55}`（客户端时钟上报：当前天已进行的秒数） |
+| 请求参数 | `{"elapsed_seconds": 55}`（客户端时钟上报：当前天已进行的秒数）；可选 `"faint": true`（晕倒入睡，M22：仅 `period=night` 允许，跳过"时间尚早"校验，扣 `faint_penalty_gold`（默认 20）金币、不足扣到 0；响应额外返回 `faint`/`penalty_gold`/`gold` 字段） |
 | 返回示例 | 见下 |
 | 错误码 | `401`；`409` 时间尚早（`elapsed_seconds < day_duration - 5`，即白天末段前不可睡）/ 刚睡过（现实 5 秒内不可连续睡觉） |
 

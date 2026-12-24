@@ -1,6 +1,6 @@
 // ===== UI：登录/注册表单、错误提示、HUD、退出按钮 =====
 import { login, register, clearToken, setToken } from "./api.js";
-import { USE_SPRITES, ASSET_MAP, assetPath } from "./assets.js";
+import { USE_SPRITES, ASSET_MAP, assetPath, sprite } from "./assets.js";
 
 // ===== 贴图图标：swatch 色块兜底，img 加载失败时露出底色 =====
 function iconHtml(iconPath, fallbackColor) {
@@ -170,6 +170,20 @@ export function showDayTransition(day, onDone) {
     fade.classList.remove("show");
     setTimeout(() => { fade.hidden = true; if (onDone) onDone(); }, 650);
   }, 1400);
+}
+
+// 晕倒黑屏（M22）：同一 fade 层，随后由 showDayTransition 接管显示"第 X 天"
+export function showFaintOverlay() {
+  const fade = $("fade");
+  $("fade-text").textContent = "你困倒了……";
+  fade.hidden = false;
+  requestAnimationFrame(() => fade.classList.add("show"));
+}
+
+export function hideFaintOverlay() {
+  const fade = $("fade");
+  fade.classList.remove("show");
+  setTimeout(() => { fade.hidden = true; }, 650);
 }
 
 export function initUI(hotbar) {
@@ -398,8 +412,28 @@ function escHtml(s) {
   }[c]));
 }
 
-export function renderChatPanel(npc, ctx) {
-  // 重绘时保留输入草稿与焦点（送礼/背包变动会触发面板刷新）
+// 对话面板头像：NPC idle 第 0 帧（身体+头发双层）贴图；贴图未就绪回退色块字母
+function drawChatAvatar(npc) {
+  const el = document.getElementById("chat-avatar");
+  if (!el) return;
+  const baseImg = sprite(ASSET_MAP.chars.baseIdle[0]);
+  if (!baseImg) return; // 贴图未就绪/加载失败：保留色块字母回退
+  const hairEntry = ASSET_MAP.chars.hair[ASSET_MAP.hairOf[npc.npc_id]];
+  const hairImg = hairEntry ? sprite(hairEntry[1]) : null;
+  const cv = document.createElement("canvas");
+  cv.width = 96;
+  cv.height = 96;
+  cv.className = "chat-avatar-img";
+  const actx = cv.getContext("2d");
+  actx.imageSmoothingEnabled = false;
+  const [sx0, sy0, sw, sh] = ASSET_MAP.chars.srcRect;
+  actx.drawImage(baseImg, sx0, sy0, sw, sh, 0, 0, 96, 96); // idle 第 0 帧
+  if (hairImg) actx.drawImage(hairImg, sx0, sy0, sw, sh, 0, 0, 96, 96);
+  el.textContent = "";
+  el.appendChild(cv);
+}
+
+export function renderChatPanel(npc, ctx) {  // 重绘时保留输入草稿与焦点（送礼/背包变动会触发面板刷新）
   const prev = $("chat-input");
   const draft = prev ? prev.value : (ctx.draft || "");
   const wasFocused = !!(prev && document.activeElement === prev);
@@ -429,7 +463,7 @@ export function renderChatPanel(npc, ctx) {
   $("panel-body").innerHTML = `
     <div class="chat-wrap">
       <div class="chat-side">
-        <div class="chat-avatar" style="background:${npc.color}">${escHtml(npc.name[0])}</div>
+        <div id="chat-avatar" class="chat-avatar" style="background:${npc.color}">${escHtml(npc.name[0])}</div>
         <div class="chat-npc-name">${escHtml(npc.name)}</div>
         <div class="chat-npc-role">${escHtml(npc.role)}</div>
         <div class="chat-favor-name">好感等级：${escHtml(favor.level_name)}</div>
@@ -449,6 +483,8 @@ export function renderChatPanel(npc, ctx) {
         </div>
       </div>
     </div>`;
+
+  drawChatAvatar(npc);
 
   const list = $("chat-list");
   list.scrollTop = list.scrollHeight;

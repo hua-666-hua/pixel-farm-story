@@ -10,7 +10,8 @@ import { initUI, showLogin, showGame, updateHud, setPeriod, setDay,
          showSleepModal, isModalOpen, showDayTransition, toast,
          setGold, setSleepyHint, openPanel, closePanel, refreshPanel,
          renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal,
-         renderBackpackPanel, renderChatPanel, renderGiftPanel } from "./ui.js";
+         renderBackpackPanel, renderChatPanel, renderGiftPanel,
+         showFaintOverlay, hideFaintOverlay } from "./ui.js";
 import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
          tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js";
 import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs } from "./npc.js";
@@ -46,6 +47,7 @@ const clock = {
   elapsed: 0,      // 距上次睡觉的实际秒数（睡觉时上报后端）
   nightSeconds: 0, // 进入夜晚后的停留秒数（>20 出困意提示）
   period: "day",
+  faintTriggered: false, // 本次夜晚是否已触发晕倒（防止重复）
 };
 
 function updateClock(dt) {
@@ -53,6 +55,13 @@ function updateClock(dt) {
     clock.nightSeconds += dt;
     clock.elapsed = 40 + clock.nightSeconds; // 夜晚可睡觉，上报值 ≥40 必过服务端校验
     if (clock.nightSeconds >= 20) setSleepyHint(true);
+    // M22：夜晚停留超过 faint_after_night_seconds（默认 40）仍未睡觉 → 自动晕倒
+    const faintAfter = (world.cfg && world.cfg.time
+      && world.cfg.time.faint_after_night_seconds) || 40;
+    if (clock.nightSeconds >= faintAfter && !clock.faintTriggered) {
+      clock.faintTriggered = true;
+      doFaint();
+    }
     return; // 夜晚停表：等待玩家睡觉过日
   }
   clock.elapsed += dt;
@@ -148,9 +157,33 @@ async function doSleep(confirmed) {
     toast(e.message); // 如"时间尚早"（白天早段）
     return;
   }
+  finishDayTransition(resp);
+}
+
+// ===== 自动晕倒（M22）：夜晚超过 faint_after_night_seconds 未睡 → 黑屏 → 晕倒入睡扣罚金 =====
+async function doFaint() {
+  showFaintOverlay();
+  let resp;
+  try {
+    await new Promise((r) => setTimeout(r, 1400)); // "你困倒了……"黑屏停留
+    resp = await gameSleep(Math.floor(clock.elapsed), true);
+  } catch (e) {
+    hideFaintOverlay();
+    toast(e.message);
+    // 保持 faintTriggered=true：本夜晚不再重试（避免逐帧重发），白天后自动复位
+    return;
+  }
+  if (typeof resp.gold === "number") setGold(resp.gold);
+  if (resp.penalty_gold > 0) toast(`晕倒罚金：-${resp.penalty_gold} 金币`);
+  finishDayTransition(resp); // 复用同一黑屏层显示"第 X 天"
+}
+
+// 过天结算收尾：时钟复位 → 黑屏"第 X 天" → 刷新存档
+function finishDayTransition(resp) {
   clock.elapsed = 0;
   clock.nightSeconds = 0;
   clock.period = "day";
+  clock.faintTriggered = false;
   setPeriod(false);
   setSleepyHint(false);
   showDayTransition(resp.day, async () => {
@@ -284,7 +317,7 @@ function openChat(npc) {
   chat.npcId = npc.npc_id;
   chat.view = "chat";
   if (!chat.logs[npc.npc_id]) chat.logs[npc.npc_id] = [];
-  openPanel(`与 ${npc.name} 对话`, renderChatView);
+  openPanel("", renderChatView); // 顶部不再显示大标题，NPC 信息在左侧栏
 }
 
 function renderChatView() {
@@ -437,6 +470,7 @@ async function startGame(save) {
   clock.elapsed = save.period === "night" ? 40 : 0;
   clock.nightSeconds = 0;
   clock.period = save.period === "night" ? "night" : "day";
+  clock.faintTriggered = false;
   setPeriod(clock.period === "night");
   setSleepyHint(false);
   showGame();

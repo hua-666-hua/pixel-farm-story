@@ -19,7 +19,13 @@ export const farm = {
   tiles: {},       // "col,row" -> 瓦片对象（缺省=locked）
   inventory: [],   // 与存档 inventory 同步的引用副本
   toolLevels: { hoe: 1, can: 1 }, // 与存档 tool_levels 同步（升级面板/3×3 判定）
+  growDays: {},    // crop_id -> grow_days（世界配置注入，作物贴图阶段映射用）
 };
+
+// 世界配置加载后注入作物生长天数（数值仍以后端 config 为准）
+export function setGrowDays(map) {
+  farm.growDays = { ...(map || {}) };
+}
 
 export function setTilesFromSave(maps) {
   farm.tiles = {};

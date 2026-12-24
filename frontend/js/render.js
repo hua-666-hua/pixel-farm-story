@@ -1,8 +1,9 @@
-// ===== 渲染：可见区 tile 色块 + 色块小人；相机视口居中跟随、边缘不越界 =====
-import { TILE, VIEW_W, VIEW_H, TILE_INFO, inFarmArea } from "./world.js";
+// ===== 渲染：贴图渲染（Sunnyside 素材），任一贴图缺失自动回退原色块 =====
+import { TILE, VIEW_W, VIEW_H, TILE_INFO, T, inFarmArea } from "./world.js";
 import { player } from "./player.js";
 import { farm, facingInfo, HOTBAR } from "./farm.js";
 import { npcs, npcNear } from "./npc.js";
+import { ASSET_MAP, sprite, drawEntry, drawSprite } from "./assets.js";
 
 export const camera = { x: 0, y: 0 };
 
@@ -23,6 +24,30 @@ export function updateCamera(map) {
   }
 }
 
+// tile 常量 → ASSET_MAP.tiles 键（GROUND 铺满格）；建筑格只铺底色
+const GROUND_KEYS = {
+  [T.GRASS]: "grass",
+  [T.DIRT]: "dirt",
+  [T.WATER]: "water",
+  [T.ROAD]: "road",
+  [T.FIELD]: "field",
+  [T.PLAZA]: "plaza",
+  [T.GARDEN]: "grass", // 花园 = 草地 + 花朵点缀
+};
+
+// 建筑占地内贴图就绪时不铺底色（露出草地纹理），贴图缺失才回退色块
+function buildingEntryAt(mapName, col, row) {
+  const spots = ASSET_MAP.buildingSpots[mapName];
+  if (!spots) return null;
+  for (const s of spots) {
+    const [x1, y1, x2, y2] = s.rect;
+    if (col >= x1 && col <= x2 && row >= y1 && row <= y2) {
+      return ASSET_MAP.buildings[s.key];
+    }
+  }
+  return null;
+}
+
 export function draw(ctx, map, night) {
   ctx.fillStyle = "#14181f"; // 地图外区域底色
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -35,16 +60,36 @@ export function draw(ctx, map, night) {
 
   for (let row = startRow; row <= endRow; row++) {
     for (let col = startCol; col <= endCol; col++) {
-      const info = TILE_INFO[map.grid[row][col]];
-      ctx.fillStyle = info.color;
-      ctx.fillRect(
-        Math.round(col * TILE - camera.x),
-        Math.round(row * TILE - camera.y),
-        TILE, TILE,
-      );
+      const t = map.grid[row][col];
+      const info = TILE_INFO[t];
+      const px = Math.round(col * TILE - camera.x);
+      const py = Math.round(row * TILE - camera.y);
+      // 建筑格：贴图就绪 → 先画草地再叠建筑精灵；缺失 → 回退底色色块
+      const bEntry = (t === T.HOUSE || t === T.SHOP || t === T.SMITHY)
+        ? buildingEntryAt(map.name, col, row) : null;
+      if (bEntry && sprite(bEntry[0])) {
+        drawEntry(ctx, ASSET_MAP.tiles.grass, px, py, TILE, TILE);
+      } else {
+        ctx.fillStyle = info.color;
+        ctx.fillRect(px, py, TILE, TILE);
+      }
+
+      const key = GROUND_KEYS[t];
+      if (key) {
+        drawEntry(ctx, ASSET_MAP.tiles[key], px, py, TILE, TILE);
+        if (t === T.GARDEN) drawGardenFlower(ctx, col, row, px, py);
+      } else if (t === T.SIGN) {
+        // 路牌：木箱贴图底边对齐格底（失败保持底色）
+        drawEntry(ctx, ASSET_MAP.props.sign, px, py + TILE - 48, 32, 48);
+      } else if (t === T.TREE) {
+        // 树：1.5 倍放大，底边对齐格底，树冠上溢相邻格
+        drawEntry(ctx, ASSET_MAP.props.tree, px + (TILE - 56) / 2, py + TILE - 81, 56, 81);
+      }
+      // HOUSE/SHOP/SMITHY 由 drawBuildings 整体绘制
     }
   }
 
+  drawBuildings(ctx, map);
   drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow);
   drawFacingHighlight(ctx, map);
   drawNPCs(ctx, map);
@@ -56,7 +101,28 @@ export function draw(ctx, map, night) {
   }
 }
 
-// 农田瓦片视觉：locked(底色)/tilled 深褐/湿土加深/作物随 stage 变化/mature 果实
+// 花园花朵：按格子坐标确定性偏移，避免每帧闪动
+function drawGardenFlower(ctx, col, row, px, py) {
+  const off = ((col * 7 + row * 13) % 3) - 1; // -1..1
+  drawEntry(ctx, ASSET_MAP.props.flower, px + 10 + off * 4, py + 8 + off * 3, 16, 16);
+}
+
+// 建筑整体绘制：占地格内水平居中、底边对齐占地底边；失败保持瓦片底色
+function drawBuildings(ctx, map) {
+  const spots = ASSET_MAP.buildingSpots[map.name];
+  if (!spots) return;
+  for (const s of spots) {
+    const [x1, y1, x2, y2] = s.rect;
+    const entry = ASSET_MAP.buildings[s.key];
+    const dw = Math.round(entry[3] * s.scale);
+    const dh = Math.round(entry[4] * s.scale);
+    const bx = x1 * TILE + Math.round(((x2 - x1 + 1) * TILE - dw) / 2) - camera.x;
+    const by = (y2 + 1) * TILE - dh - camera.y;
+    drawEntry(ctx, entry, bx, by, dw, dh);
+  }
+}
+
+// 农田瓦片：soil 贴图区分耕地/湿土/播种；作物贴图底边中心对齐地块
 function drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow) {
   if (map.name !== "farm") return;
   const sx = camera.x, sy = camera.y;
@@ -68,32 +134,33 @@ function drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow) {
       const px = col * TILE - sx;
       const py = row * TILE - sy;
       if (t.state === "tilled") {
-        ctx.fillStyle = "#8a6a45";
-        ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
-        if (t.watered) {
-          ctx.fillStyle = "#5e4a30"; // 当日湿土
+        // soil：无作物 00(干)/01(湿)，有作物 03(干)/04(湿)
+        const soilKey = t.crop ? (t.watered ? "04" : "03") : (t.watered ? "01" : "00");
+        if (!drawEntry(ctx, ASSET_MAP.soil[soilKey], px, py + 4, TILE, 24)) {
+          ctx.fillStyle = "#8a6a45";
           ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
+          if (t.watered) {
+            ctx.fillStyle = "#5e4a30"; // 当日湿土
+            ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
+          }
         }
       }
-      if (t.crop && !t.mature) {
-        // 幼苗色块随 stage 变大
-        const size = 6 + Math.min(t.stage, 3) * 4;
-        ctx.fillStyle = "#9edc72";
-        ctx.fillRect(px + (TILE - size) / 2, py + (TILE - size) / 2, size, size);
-      }
+      if (t.crop && !t.mature) drawCrop(ctx, t, px, py, 0);
       if (t.mature) {
-        // 成熟：果实放大至 tile 45% + 轻微上下浮动 + 地块高亮描边（一眼识别可收获）
+        // 成熟：轻微上下浮动 + 地块高亮描边（一眼识别可收获）
         const bob = Math.round(Math.sin(performance.now() / 280 + col * 3.1 + row * 1.7) * 2);
-        const size = Math.round(TILE * 0.45);
-        const fx = px + (TILE - size) / 2;
-        const fy = py + (TILE - size) / 2 + bob;
         ctx.strokeStyle = "rgba(255, 230, 120, 0.95)";
         ctx.lineWidth = 2;
         ctx.strokeRect(px + 1.5, py + 1.5, TILE - 3, TILE - 3);
-        ctx.fillStyle = CROP_COLORS[t.crop] || "#e5484d";
-        ctx.fillRect(fx, fy, size, size);
-        ctx.fillStyle = "rgba(255,255,255,0.85)";
-        ctx.fillRect(fx + 2, fy + 2, 3, 3);
+        if (!drawCrop(ctx, t, px, py, bob)) {
+          const size = Math.round(TILE * 0.45);
+          const fx = px + (TILE - size) / 2;
+          const fy = py + (TILE - size) / 2 + bob;
+          ctx.fillStyle = CROP_COLORS[t.crop] || "#e5484d";
+          ctx.fillRect(fx, fy, size, size);
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          ctx.fillRect(fx + 2, fy + 2, 3, 3);
+        }
       }
     }
   }
@@ -106,6 +173,23 @@ const CROP_COLORS = {
   pumpkin: "#e88a2a",
 };
 
+// 作物贴图：stage/grow_days 比例映射 00~05，3 倍放大，底边中心对齐地块
+function drawCrop(ctx, t, px, py, bob) {
+  const key = ASSET_MAP.cropKeyOf[t.crop];
+  if (!key) return false;
+  const growDays = (farm.growDays && farm.growDays[t.crop]) || 0;
+  const ratio = growDays > 0 ? Math.min(t.stage / growDays, 1) : 1;
+  const idx = t.mature ? 5 : Math.min(5, Math.floor(ratio * 6));
+  const img = sprite(`crops/${key}_0${idx}.png`);
+  if (!img) return false;
+  const dw = img.naturalWidth * 3;
+  const dh = img.naturalHeight * 3;
+  return drawSprite(
+    ctx, img, 0, 0, img.naturalWidth, img.naturalHeight,
+    px + Math.round((TILE - dw) / 2), py + TILE - dh - 1 + bob, dw, dh,
+  );
+}
+
 // 面向格高亮（farm 地图农田区内）
 function drawFacingHighlight(ctx, map) {
   if (map.name !== "farm") return;
@@ -116,7 +200,32 @@ function drawFacingHighlight(ctx, map) {
   ctx.strokeRect(col * TILE - camera.x + 1, row * TILE - camera.y + 1, TILE - 2, TILE - 2);
 }
 
-// 村庄 NPC 色块小人：阴影 + 身体 + 头 + 名牌；靠近时"按E对话"，可接任务头顶"!"
+// 人物双层精灵：身体层 + 头发层同帧叠加；条带默认朝右，左向水平翻转，上下复用侧面帧
+// 返回 false 表示贴图不可用（调用方回退色块小人）
+function drawChar(ctx, x, y, facing, moving, animT, hairId) {
+  const cfg = ASSET_MAP.chars;
+  const [sx0, sy0, sw, sh] = cfg.srcRect;
+  const S = cfg.scale;
+  const dw = sw * S;
+  const dh = sh * S;
+  const strip = moving ? cfg.baseWalk : cfg.baseIdle;
+  const frame = moving ? Math.floor(animT) % 8 : 0;
+  const baseImg = sprite(strip[0]);
+  const hairEntry = cfg.hair[hairId];
+  const hairImg = hairEntry ? sprite((moving ? hairEntry[0] : hairEntry[1])) : null;
+  const flip = facing === "left";
+  const fx = frame * 96;
+  const feetY = Math.round(y - camera.y) + 10; // 脚底与原色块小人足迹一致
+  const dx = Math.round(x - camera.x) - (48 - sx0) * S;
+  const dy = feetY - cfg.feetInSrc * S;
+  const ok = drawSprite(ctx, baseImg, fx + sx0, sy0, sw, sh, dx, dy, dw, dh, flip);
+  if (ok && hairImg) {
+    drawSprite(ctx, hairImg, fx + sx0, sy0, sw, sh, dx, dy, dw, dh, flip);
+  }
+  return ok;
+}
+
+// 村庄 NPC：精灵（身体+头发）+ 名牌；靠近时"按E对话"，可接任务头顶"!"
 function drawNPCs(ctx, map) {
   if (map.name !== "village") return;
   const near = npcNear(player);
@@ -130,19 +239,21 @@ function drawNPCs(ctx, map) {
     ctx.ellipse(px, py + 8, 10, 4, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 双腿：走动时交替摆动
-    const swing = npc.moving ? Math.sin(npc.animT) * 3 : 0;
-    ctx.fillStyle = "#4a3b8a";
-    ctx.fillRect(px - 7, py + 2, 5, 8 + swing);
-    ctx.fillRect(px + 2, py + 2, 5, 8 - swing);
-
-    ctx.fillStyle = npc.color;
-    ctx.fillRect(px - 8, py - 10, 16, 13);
-
-    ctx.fillStyle = "#f2c9a0";
-    ctx.beginPath();
-    ctx.arc(px, py - 15, 7, 0, Math.PI * 2);
-    ctx.fill();
+    const ok = drawChar(ctx, npc.x, npc.y, npc.facing, npc.moving, npc.animT,
+      ASSET_MAP.hairOf[npc.npc_id]);
+    if (!ok) {
+      // 回退：原色块小人
+      const swing = npc.moving ? Math.sin(npc.animT) * 3 : 0;
+      ctx.fillStyle = "#4a3b8a";
+      ctx.fillRect(px - 7, py + 2, 5, 8 + swing);
+      ctx.fillRect(px + 2, py + 2, 5, 8 - swing);
+      ctx.fillStyle = npc.color;
+      ctx.fillRect(px - 8, py - 10, 16, 13);
+      ctx.fillStyle = "#f2c9a0";
+      ctx.beginPath();
+      ctx.arc(px, py - 15, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 名牌（抬高给"按E对话"提示留位）
     ctx.fillStyle = "rgba(20, 24, 32, 0.75)";
@@ -153,8 +264,13 @@ function drawNPCs(ctx, map) {
     ctx.textAlign = "center";
     ctx.fillText(label, px, py - 36);
 
-    // 玩家靠近：名字下方"按E对话"提示
+    // 玩家靠近：名字下方"按E对话"提示（气泡贴图可选叠加）
     if (near === npc) {
+      const chatImg = sprite(ASSET_MAP.ui.chat);
+      if (chatImg) {
+        drawSprite(ctx, chatImg, 0, 0, chatImg.naturalWidth, chatImg.naturalHeight,
+          px - 12, py - 78, 24, 24);
+      }
       ctx.fillStyle = "rgba(20, 24, 32, 0.85)";
       ctx.fillRect(px - 30, py - 32, 60, 13);
       ctx.fillStyle = "#9ee37d";
@@ -175,7 +291,7 @@ function drawNPCs(ctx, map) {
   }
 }
 
-// 色块小人：头（肤色圆）+ 身体（蓝色）+ 双腿摆动；朝向用眼睛位置表现
+// 玩家：双层精灵；手持物图标悬于头顶
 function drawPlayer(ctx) {
   const { x, y, facing, moving, animT } = player;
   const px = Math.round(x - camera.x);
@@ -187,41 +303,37 @@ function drawPlayer(ctx) {
   ctx.ellipse(px, py + 8, 10, 4, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 双腿：行走时高度交替摆动
-  const swing = moving ? Math.sin(animT) * 3 : 0;
-  ctx.fillStyle = "#4a3b8a";
-  ctx.fillRect(px - 7, py + 2, 5, 8 + swing);
-  ctx.fillRect(px + 2, py + 2, 5, 8 - swing);
-
-  // 身体
-  ctx.fillStyle = "#3b6fd9";
-  ctx.fillRect(px - 8, py - 10, 16, 13);
-
-  // 头
-  ctx.fillStyle = "#f2c9a0";
-  ctx.beginPath();
-  ctx.arc(px, py - 15, 7, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 眼睛（朝向指示）
-  ctx.fillStyle = "#333";
-  if (facing === "down") {
-    ctx.fillRect(px - 4, py - 16, 2, 2);
-    ctx.fillRect(px + 2, py - 16, 2, 2);
-  } else if (facing === "left") {
-    ctx.fillRect(px - 6, py - 16, 2, 2);
-  } else if (facing === "right") {
-    ctx.fillRect(px + 4, py - 16, 2, 2);
+  const ok = drawChar(ctx, x, y, facing, moving, animT, ASSET_MAP.hairOf.player);
+  if (!ok) {
+    // 回退：原色块小人
+    const swing = moving ? Math.sin(animT) * 3 : 0;
+    ctx.fillStyle = "#4a3b8a";
+    ctx.fillRect(px - 7, py + 2, 5, 8 + swing);
+    ctx.fillRect(px + 2, py + 2, 5, 8 - swing);
+    ctx.fillStyle = "#3b6fd9";
+    ctx.fillRect(px - 8, py - 10, 16, 13);
+    ctx.fillStyle = "#f2c9a0";
+    ctx.beginPath();
+    ctx.arc(px, py - 15, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#333";
+    if (facing === "down") {
+      ctx.fillRect(px - 4, py - 16, 2, 2);
+      ctx.fillRect(px + 2, py - 16, 2, 2);
+    } else if (facing === "left") {
+      ctx.fillRect(px - 6, py - 16, 2, 2);
+    } else if (facing === "right") {
+      ctx.fillRect(px + 4, py - 16, 2, 2);
+    }
   }
-  // up 朝向不画眼睛（后脑勺）
 
-  // 头顶手持物小图标
+  // 头顶手持物小图标（脚底 y+10，头顶约 y-38）
   const held = HOTBAR[farm.toolIndex];
   if (held) {
     ctx.fillStyle = held.color;
-    ctx.fillRect(px - 5, py - 34, 10, 10);
+    ctx.fillRect(px - 5, py - 48, 10, 10);
     ctx.strokeStyle = "rgba(255,255,255,0.8)";
     ctx.lineWidth = 1;
-    ctx.strokeRect(px - 5.5, py - 34.5, 11, 11);
+    ctx.strokeRect(px - 5.5, py - 48.5, 11, 11);
   }
 }

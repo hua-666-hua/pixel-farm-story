@@ -301,6 +301,18 @@ button {
   flex-shrink: 0;
 }
 
+/* 贴图图标：img 嵌在色块内，加载失败露出底色 */
+.swatch.icon-wrap { overflow: hidden; }
+.swatch.icon-wrap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+canvas { image-rendering: pixelated; }
+
 .panel-btn {
   padding: 6px 16px;
   border: none;

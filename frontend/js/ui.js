@@ -1,5 +1,21 @@
 // ===== UI：登录/注册表单、错误提示、HUD、退出按钮 =====
 import { login, register, clearToken, setToken } from "./api.js";
+import { USE_SPRITES, ASSET_MAP, assetPath } from "./assets.js";
+
+// ===== 贴图图标：swatch 色块兜底，img 加载失败时露出底色 =====
+function iconHtml(iconPath, fallbackColor) {
+  if (USE_SPRITES && iconPath) {
+    return `<span class="swatch icon-wrap" style="background:${fallbackColor || "#999"}">`
+      + `<img src="${assetPath(iconPath)}" alt=""></span>`;
+  }
+  return fallbackColor ? `<span class="swatch" style="background:${fallbackColor}"></span>` : "";
+}
+
+// 作物 → 成熟果实贴图路径（番茄用 beetroot 贴图替代）
+function cropIconPath(cropId) {
+  const key = ASSET_MAP.cropKeyOf[cropId];
+  return key ? `crops/${key}_05.png` : null;
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -93,7 +109,7 @@ export function buildHotbar(hotbar) {
     slot.className = "slot";
     slot.dataset.index = i;
     slot.innerHTML = `<span class="key">${i + 1}</span>`
-      + `<span class="swatch" style="background:${item.color}"></span><br>`
+      + iconHtml(item.kind === "seed" ? ASSET_MAP.ui.seed : null, item.color) + `<br>`
       + `<span class="slot-name">${item.name}</span>`
       + `<span class="count"></span>`;
     bar.appendChild(slot);
@@ -195,9 +211,10 @@ export function refreshPanel() {
   if (!$("panel-modal").hidden && panelRerender) panelRerender();
 }
 
-function rowHtml({ title, sub, swatch, right }) {
+function rowHtml({ title, sub, swatch, icon, right }) {
   return `<div class="panel-row">`
-    + (swatch ? `<span class="swatch" style="background:${swatch}"></span>` : "")
+    + (icon ? iconHtml(icon, swatch)
+      : (swatch ? `<span class="swatch" style="background:${swatch}"></span>` : ""))
     + `<div class="row-main"><div class="row-title">${title}</div>`
     + (sub ? `<div class="row-sub">${sub}</div>` : "") + `</div>`
     + (right || "") + `</div>`;
@@ -215,6 +232,7 @@ export function renderShopPanel(cfg, mode, ctx) {
         title: `${c.name}种子`,
         sub: `价格 ${c.seed_price} 金币 · 拥有 ×${ctx.itemCount(c.seed_id)}`,
         swatch: SEED_COLORS[c.crop_id] || "#999",
+        icon: ASSET_MAP.ui.seed,
         right: `<button class="panel-btn" data-buy="${c.seed_id}" ${afford ? "" : "disabled"}>买入</button>`,
       });
     }).join("");
@@ -227,6 +245,7 @@ export function renderShopPanel(cfg, mode, ctx) {
         title: `${s.crop.name} ×${s.count}`,
         sub: `售价 ${s.crop.sell_price} 金币/个 · 点击卖出 1 个`,
         swatch: CROP_COLORS[s.crop.crop_id] || "#999",
+        icon: cropIconPath(s.crop.crop_id),
         right: `<button class="panel-btn" data-sell="${s.crop.crop_id}">卖出 1</button>`,
       })).join("")
       : `<div class="panel-empty">背包中没有可出售的农产品<br>（种子不可出售，先去农场收获吧）</div>`;
@@ -338,6 +357,9 @@ export function renderBackpackPanel(items, ctx) {
   const row = (item, cropId) => rowHtml({
     title: `${ctx.itemName(item.item_id)} ×${item.count}`,
     swatch: CROP_COLORS[cropId] || "#999",
+    icon: cropId
+      ? (item.item_id === cropId ? cropIconPath(cropId) : ASSET_MAP.ui.seed)
+      : null, // 农产品 → 作物果实贴图；种子 → 通用种子贴图
   });
   const crops = [];
   const seeds = [];
@@ -463,6 +485,7 @@ export function renderGiftPanel(npc, ctx) {
       title: `${ctx.itemName(it.item_id)} ×${it.count}`,
       sub: `送给 ${npc.name}，每位 NPC 每天限收 1 份（M8）`,
       swatch: CROP_COLORS[ctx.cropIdOf(it.item_id)] || "#999",
+      icon: cropIconPath(ctx.cropIdOf(it.item_id)),
       right: `<button class="panel-btn" data-gift="${it.item_id}" ${ctx.sending ? "disabled" : ""}>赠送</button>`,
     })).join("")
     : `<div class="panel-empty">背包里没有农产品<br>收些作物再来送吧</div>`;

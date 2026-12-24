@@ -12,8 +12,9 @@ import { initUI, showLogin, showGame, updateHud, setPeriod, setDay,
          renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal,
          renderBackpackPanel, renderChatPanel, renderGiftPanel } from "./ui.js";
 import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
-         tryFarmAction, itemCount, updateHotbarFor } from "./farm.js";
+         tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js";
 import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs } from "./npc.js";
+import { loadSprites } from "./assets.js";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
 ctx.imageSmoothingEnabled = false; // 像素贴图阶段避免模糊
@@ -37,6 +38,7 @@ async function loadWorldConfig() {
   }
   for (const n of world.cfg.npcs) world.npcNames[n.npc_id] = n.name;
   initNpcs(world.cfg.npcs); // NPC 走动实体（日程/坐标来自配置）
+  setGrowDays(Object.fromEntries(world.cfg.crops.map((c) => [c.crop_id, c.grow_days])));
 }
 
 // ===== 前端时钟：白天 40 秒 → 夜晚停表（不再自动过天，天数只在睡觉时+1，M21） =====
@@ -480,6 +482,7 @@ window.addEventListener("auth:logout", () => {
 // ===== 启动 =====
 initUI(HOTBAR);
 initInput();
+loadSprites(); // 贴图异步加载，逐张就绪后渲染自动切换（失败回退色块，不阻塞）
 tryResumeWithToken();
 
 // 调试/自测钩子（控制台可用：__dbg.player / __dbg.farm / __dbg.state）

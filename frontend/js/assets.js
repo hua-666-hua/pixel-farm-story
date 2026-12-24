@@ -1,0 +1,160 @@
+// ===== 贴图资源：ASSET_MAP 集中管理路径与切割坐标，USE_SPRITES 总开关 =====
+// 任一贴图加载失败自动回退原色块绘制（sprite() 返回 null），不白屏不阻塞。
+
+export const USE_SPRITES = true;
+
+const BASE = "assets/sunnyside/";
+
+// 拼素材绝对路径（供 UI 面板 <img> 使用）
+export function assetPath(p) {
+  return BASE + p;
+}
+
+// 所有贴图路径与切割坐标集中于此（16px 素材格；tile 切割均为 16×16）
+export const ASSET_MAP = {
+  // 地面瓦片（tileset.png 1024×1024，[sx, sy] 起点，16×16）
+  tiles: {
+    grass: ["tileset/tileset.png", 56, 72],
+    water: ["tileset/tileset.png", 176, 176],
+    road:  ["tileset/tileset.png", 248, 60],
+    plaza: ["tileset/tileset.png", 264, 60],
+    field: ["tileset/tileset.png", 312, 60],
+    dirt:  ["tileset/tileset.png", 160, 88],
+  },
+
+  // 立物/建筑（[file, sx, sy, sw, sh]）
+  props: {
+    tree: ["tileset/tileset.png", 56, 342, 37, 54],   // 圆冠大树
+    sign: ["tileset/tileset.png", 192, 248, 16, 24],  // 木箱替代路牌
+    flower: ["tileset/tileset.png", 20, 178, 8, 8],   // 花园点缀
+  },
+
+  // 完整建筑（buildings.png 640×640）：底边对齐占地格底边，等比缩放
+  buildings: {
+    shop:      ["buildings/buildings.png", 140, 20, 36, 56],  // 皮氏杂货（蓝顶窄楼）
+    smithy:    ["buildings/buildings.png", 12, 128, 68, 46],  // 铁匠铺（拱棚木谷仓）
+    farmHouse: ["buildings/buildings.png", 188, 72, 24, 36],  // 农舍（小屋）
+    h1:        ["buildings/buildings.png", 180, 24, 24, 36],
+    h2:        ["buildings/buildings.png", 236, 24, 24, 36],
+    h3:        ["buildings/buildings.png", 188, 72, 24, 36],
+    h4:        ["buildings/buildings.png", 236, 64, 24, 32],
+  },
+
+  // 建筑占地（与 world.js 地图 grid 对齐）+ 缩放倍率
+  buildingSpots: {
+    farm: [
+      { rect: [30, 4, 33, 7], key: "farmHouse", scale: 3 },
+    ],
+    village: [
+      { rect: [7, 5, 11, 9],   key: "shop",    scale: 3 },
+      { rect: [24, 5, 28, 9],  key: "smithy",  scale: 2.5 },
+      { rect: [3, 20, 5, 22],  key: "h1", scale: 2 },
+      { rect: [12, 20, 14, 22], key: "h2", scale: 2 },
+      { rect: [22, 19, 24, 21], key: "h3", scale: 2.5 },
+      { rect: [31, 20, 33, 22], key: "h4", scale: 2.5 },
+    ],
+  },
+
+  // 人物条带（横向单行 96×64/帧）：walk 8 帧 / idle 9 帧，默认朝向右
+  chars: {
+    baseWalk: ["characters/base/base_walk_strip8.png", 8],
+    baseIdle: ["characters/base/base_idle_strip9.png", 9],
+    hair: {
+      shorthair: ["characters/walk/shorthair_walk_strip8.png", "characters/idle/shorthair_idle_strip9.png"],
+      bowlhair:  ["characters/walk/bowlhair_walk_strip8.png",  "characters/idle/bowlhair_idle_strip9.png"],
+      curlyhair: ["characters/walk/curlyhair_walk_strip8.png", "characters/idle/curlyhair_idle_strip9.png"],
+      spikeyhair:["characters/walk/spikeyhair_walk_strip8.png","characters/idle/spikeyhair_idle_strip9.png"],
+      longhair:  ["characters/walk/longhair_walk_strip8.png",  "characters/idle/longhair_idle_strip9.png"],
+    },
+    // 帧内角色锚点：脚底 y=40、身体中线 x=48；源绘制区 32×32（(32,16) 起）
+    srcRect: [32, 16, 32, 32],
+    feetInSrc: 24,        // 脚底相对源区顶部的偏移
+    scale: 3,
+  },
+
+  // NPC 名 → 发型（玩家 = shorthair）
+  hairOf: {
+    player: "shorthair",
+    pi_ye: "bowlhair", lao_liu: "curlyhair", ke_lin: "spikeyhair", ai_yi: "longhair",
+  },
+
+  // 作物 6 阶段（crops/{name}_00~05.png）；番茄用 beetroot 贴图替代
+  cropKeyOf: { radish: "radish", potato: "potato", tomato: "beetroot", pumpkin: "pumpkin" },
+
+  // 土壤状态（16×12）：_00 干土 / _01 湿土 / _03 干土+播种孔 / _04 湿土+播种孔
+  soil: {
+    "00": ["crops/soil_00.png", 16, 12],
+    "01": ["crops/soil_01.png", 16, 12],
+    "03": ["crops/soil_03.png", 16, 12],
+    "04": ["crops/soil_04.png", 16, 12],
+  },
+
+  ui: {
+    seed: "crops/seeds_generic.png",            // 种子通用图标
+    chat: "ui/icons/expression_chat.png",       // "按E对话"气泡
+  },
+};
+
+// ===== 加载器：key -> Image|null（失败置 null，回退色块） =====
+const sprites = new Map();
+let started = false;
+
+function makeImage(path) {
+  const img = new Image();
+  img.onerror = () => { console.warn(`[assets] 贴图加载失败，回退色块: ${path}`); sprites.set(path, null); };
+  img.onload = () => sprites.set(path, img);
+  img.src = BASE + path;
+  return img;
+}
+
+export function loadSprites() {
+  if (!USE_SPRITES || started) return;
+  started = true;
+  for (const t of Object.values(ASSET_MAP.tiles)) makeImage(t[0]);
+  for (const p of Object.values(ASSET_MAP.props)) makeImage(p[0]);
+  for (const b of Object.values(ASSET_MAP.buildings)) makeImage(b[0]);
+  makeImage(ASSET_MAP.chars.baseWalk[0]);
+  makeImage(ASSET_MAP.chars.baseIdle[0]);
+  for (const [walk, idle] of Object.values(ASSET_MAP.chars.hair)) {
+    makeImage(walk);
+    makeImage(idle);
+  }
+  for (let i = 0; i < 6; i++) {
+    for (const name of new Set(Object.values(ASSET_MAP.cropKeyOf))) {
+      makeImage(`crops/${name}_0${i}.png`);
+    }
+  }
+  for (const [file] of Object.values(ASSET_MAP.soil)) makeImage(file);
+  for (const file of Object.values(ASSET_MAP.ui)) makeImage(file);
+}
+
+// 取贴图：未加载完成/加载失败 → null（调用方回退色块）
+export function sprite(path) {
+  if (!USE_SPRITES) return null;
+  const img = sprites.get(path);
+  return img && img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+// 统一精灵绘制封装：flip 水平翻转；失败返回 false（调用方画色块）
+export function drawSprite(ctx, img, sx, sy, sw, sh, dx, dy, dw, dh, flip = false) {
+  if (!img) return false;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (flip) {
+    ctx.translate(dx + dw, dy);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
+  } else {
+    ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+  }
+  ctx.restore();
+  return true;
+}
+
+// 便利封装：按 ASSET_MAP 条目绘制
+export function drawEntry(ctx, entry, dx, dy, dw, dh, flip = false) {
+  const img = sprite(entry[0]);
+  if (!img) return false;
+  const [sx, sy, sw, sh] = entry.length >= 5 ? entry.slice(1) : [entry[1], entry[2], 16, 16];
+  return drawSprite(ctx, img, sx, sy, sw, sh, dx, dy, dw, dh, flip);
+}

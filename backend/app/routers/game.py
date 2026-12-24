@@ -1,0 +1,21 @@
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from ..core.deps import get_current_user
+from ..db.session import get_db
+from ..services import farm_service, save_service
+
+router = APIRouter(prefix="/api/game", tags=["游戏功能"])
+
+
+class SleepRequest(BaseModel):
+    elapsed_seconds: int
+
+
+@router.post("/sleep")
+def sleep(body: SleepRequest,
+          current_user: dict = Depends(get_current_user),
+          db: Session = Depends(get_db)):
+    save = save_service.get_or_create_save(db, current_user["id"])
+    return farm_service.sleep(db, save, body.elapsed_seconds)

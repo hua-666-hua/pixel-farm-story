@@ -17,6 +17,7 @@
     "hoe": {"price": 300, "effect": "开垦范围 1×1 → 3×3"},
     "can": {"price": 300, "effect": "浇灌范围 1×1 → 3×3"}
   },
+  "farm_area": {"x1": 2, "y1": 2, "x2": 17, "y2": 9},
   "npcs": [
     {
       "npc_id": "pi_ye", "name": "皮爷", "role": "杂货店老板",

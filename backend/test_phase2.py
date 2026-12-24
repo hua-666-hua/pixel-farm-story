@@ -1,11 +1,18 @@
 """第二阶段接口实测脚本：存档与世界配置，输出 PASS/FAIL 汇总。"""
 import json
 import os
+import sys
 
 import requests
 
+sys.path.insert(0, ".")
+from test_fixtures import reset_test02_save  # noqa: E402
+
 BASE = os.environ.get("API_BASE", "http://127.0.0.1:8000")
 results = []
+
+# 重置为初始存档，保证"首次读取自动建初始存档"场景可重复验证
+reset_test02_save()
 
 
 def record(step, name, expect, status, body, ok):

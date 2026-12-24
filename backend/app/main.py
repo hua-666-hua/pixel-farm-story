@@ -8,7 +8,7 @@ from .core.config import Config
 from .db import models  # noqa: F401  确保模型注册到 Base
 from .db.base import Base
 from .db.session import engine
-from .routers import auth, health, save, world
+from .routers import auth, farm, game, health, save, world
 
 
 @asynccontextmanager
@@ -42,3 +42,5 @@ app.include_router(auth.router)
 app.include_router(health.router)
 app.include_router(save.router)
 app.include_router(world.router)
+app.include_router(farm.router)
+app.include_router(game.router)

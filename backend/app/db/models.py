@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, Boolean, Column, DateTime, Integer, String, func
+from sqlalchemy import JSON, Boolean, Column, DateTime, Double, Integer, String, func
 
 from .base import Base
 
@@ -36,3 +36,5 @@ class Save(Base):
     # 稀疏存储：仅记录与默认状态不同的地块，缺省瓦片视为 locked
     maps = Column(JSON, nullable=False,
                   default=lambda: {"farm": {"tiles": []}, "village": {"tiles": []}})
+    # 最近一次睡觉的现实时间戳（epoch 秒，DOUBLE 保证精度），用于连续睡觉防护
+    last_sleep_at = Column(Double, nullable=True)

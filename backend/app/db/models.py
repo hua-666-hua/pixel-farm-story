@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, Integer, String, func
+from sqlalchemy import JSON, Boolean, Column, DateTime, Integer, String, func
 
 from .base import Base
 
@@ -10,3 +10,29 @@ class User(Base):
     username = Column(String(32), unique=True, nullable=False, index=True)
     password_hash = Column(String(128), nullable=False)
     created_at = Column(DateTime, server_default=func.now())
+
+
+class Save(Base):
+    """一人一份的云存档；金币/背包/好感度/任务/瓦片/天数均为服务端字段。"""
+
+    __tablename__ = "saves"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, unique=True, nullable=False, index=True)
+
+    day = Column(Integer, nullable=False, default=1)
+    period = Column(String(8), nullable=False, default="day")  # day / night
+    gold = Column(Integer, nullable=False, default=50)  # M6
+    tutorial_done = Column(Boolean, nullable=False, default=False)
+    player_map = Column(String(16), nullable=False, default="farm")
+    player_x = Column(Integer, nullable=False, default=200)
+    player_y = Column(Integer, nullable=False, default=150)
+
+    tool_levels = Column(JSON, nullable=False, default=lambda: {"hoe": 1, "can": 1})  # M5
+    inventory = Column(JSON, nullable=False, default=list)
+    favor = Column(JSON, nullable=False,
+                   default=lambda: {"pi_ye": 0, "lao_liu": 0, "ke_lin": 0, "ai_yi": 0})
+    tasks = Column(JSON, nullable=False, default=list)
+    # 稀疏存储：仅记录与默认状态不同的地块，缺省瓦片视为 locked
+    maps = Column(JSON, nullable=False,
+                  default=lambda: {"farm": {"tiles": []}, "village": {"tiles": []}})

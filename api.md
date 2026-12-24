@@ -31,7 +31,7 @@
 | 作物/物品 id | 种子：`radish_seed` / `potato_seed` / `tomato_seed` / `pumpkin_seed`；农产品：`radish` / `potato` / `tomato` / `pumpkin` |
 | 工具 id | `hoe`（锄头）/ `can`（水壶）；等级 1=初始（1×1），2=升级（3×3） |
 | 地图 id | `farm` / `village` |
-| 地块状态 | `grass`（荒地）/ `tilled`（耕地）；已播种地块另含 `crop`、`stage`、`watered`、`mature` 字段 |
+| 地块状态 | `locked`（未开垦荒地，**初始状态**）/ `tilled`（耕地）；已播种地块另含 `crop`、`stage`、`watered`、`mature` 字段 |
 | 时段 | `day` / `night` |
 
 ---
@@ -115,7 +115,7 @@
 }
 ```
 
-> `tiles` 采用稀疏存储：仅记录状态非默认（非荒地/有作物）的地块，减少传输量。瓦片对象示例：`{"x": 3, "y": 4, "state": "tilled", "crop": "radish", "stage": 1, "watered": true, "mature": false}`。
+> `tiles` 采用稀疏存储：仅记录状态与默认值不同的地块，未出现的瓦片一律视为 `locked`（未开垦荒地）。瓦片对象示例：`{"x": 3, "y": 4, "state": "tilled", "crop": "radish", "stage": 1, "watered": true, "mature": false}`。
 
 ### 2.2 写入存档
 

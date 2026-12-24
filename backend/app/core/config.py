@@ -18,9 +18,15 @@ class Config:
     JWT_SECRET = os.getenv("JWT_SECRET", "")
     JWT_EXPIRE_HOURS = int(os.getenv("JWT_EXPIRE_HOURS", "24"))
 
-    DASHSCOPE_API_KEY = os.getenv("DASHSCOPE_API_KEY", "")
-    DASHSCOPE_BASE_URL = os.getenv("DASHSCOPE_BASE_URL", "")
-    DASHSCOPE_MODEL = os.getenv("DASHSCOPE_MODEL", "")
+    # LLM 对话模型（DeepSeek）
+    LLM_API_KEY = os.getenv("LLM_API_KEY", "")
+    LLM_BASE_URL = os.getenv("LLM_BASE_URL", "")
+    LLM_MODEL = os.getenv("LLM_MODEL", "")
+
+    # 嵌入模型（智谱 embedding-3，5B 阶段使用）
+    EMBEDDING_API_KEY = os.getenv("EMBEDDING_API_KEY", "")
+    EMBEDDING_BASE_URL = os.getenv("EMBEDDING_BASE_URL", "")
+    EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "")
 
     @classmethod
     def database_url(cls) -> str:

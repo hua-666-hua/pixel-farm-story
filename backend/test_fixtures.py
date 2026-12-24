@@ -8,6 +8,21 @@ sys.path.insert(0, ".")
 from app.core.config import Config  # noqa: E402
 
 
+def reset_chat_sessions(user_id: int) -> None:
+    """清空指定用户的全部 NPC 对话会话（对话测试隔离用）。"""
+    conn = pymysql.connect(
+        host=Config.DB_HOST, port=Config.DB_PORT,
+        user=Config.DB_USER, password=Config.DB_PASSWORD,
+        database=Config.DB_NAME, charset="utf8mb4",
+    )
+    try:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM chat_sessions WHERE user_id=%s", (user_id,))
+            conn.commit()
+    finally:
+        conn.close()
+
+
 def reset_test02_save(with_seeds: bool = False, inventory: list | None = None,
                       gold: int = 50) -> int:
     """重置 test02 的存档为初始状态。

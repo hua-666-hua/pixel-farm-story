@@ -1,6 +1,6 @@
 # 像素风农场生活模拟游戏 需求规格说明书（spec.md）
 
-> 课程设计个人开发项目。前端原生 HTML/CSS/JavaScript + Canvas 2D，后端 Python + FastAPI + MySQL，LLM 接入通过 OpenAI Python SDK（DashScope）。
+> 课程设计个人开发项目。前端原生 HTML/CSS/JavaScript + Canvas 2D，后端 Python + FastAPI + MySQL，LLM 接入通过 OpenAI Python SDK（DeepSeek 对话模型 + 智谱 embedding）。
 > 本文档为唯一需求依据，接口细节另见 api.md（待编写）。全部待定事项已决策完毕，决策记录见第 6 节（D*=用户确认，M*=AI 默认决定，可随时改回）。
 
 ---
@@ -118,7 +118,7 @@
   - 输出：任务标记完成，提示奖励；同时进行中的任务数量上限 3（M10）。
 
 ### 1.8 智能体 NPC 对话模块（LLM）
-- **接入方式**：后端通过 OpenAI Python SDK 调用 DashScope（读取 .env 中 DASHSCOPE_API_KEY / DASHSCOPE_BASE_URL / DASHSCOPE_MODEL）。
+- **接入方式**：后端通过 OpenAI Python SDK 调用 LLM。对话模型读取 .env 中 `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL`（DeepSeek）；嵌入模型读取 `EMBEDDING_API_KEY` / `EMBEDDING_BASE_URL` / `EMBEDDING_MODEL`（智谱 embedding-3）。两类配置分开管理。
 - **人设**：每个 NPC 一份系统提示词，包含角色设定、说话风格、世界观约束（资料没有的内容不编造，以"不知道"等方式回答）。
 - **状态注入**：每次请求携带当前游戏状态上下文——日期、时段、与该 NPC 的好感度等级、玩家农场概况（种植作物、成熟情况）、最近交互记录。
 - **工具调用（Function Calling）**，NPC 可调用：
@@ -127,7 +127,7 @@
   - 接受任务：将对话中达成的任务写入任务系统。
 - **世界观检索（RAG）**：
   - 资料：村庄设定集文档（围绕 4 位 NPC 撰写的世界观设定），由 AI 起草、经确认后定稿入库。
-  - 处理：文本分块 → 向量化（embedding 调用 DashScope）→ 相似度检索，取相关片段注入提示词；向量存储采用本地向量库（拟用 Chroma，开发期可换 FAISS）。
+  - 处理：文本分块 → 向量化（embedding 调用智谱 EMBEDDING_* 配置）→ 相似度检索，取相关片段注入提示词；向量存储采用本地向量库（拟用 Chroma，开发期可换 FAISS）。
   - 约束：检索不到的内容不编造。
 - **对话流程**：
   - 输入：玩家消息文本。

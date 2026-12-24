@@ -27,6 +27,7 @@
   "npcs": [
     {
       "npc_id": "pi_ye", "name": "皮爷", "role": "杂货店老板",
+      "persona": "挑货郎出身的老掌柜，精明爱谈生意、算账飞快，嘴上讨价还价从不缺斤短两，把玩家当重要的生意伙伴。",
       "schedule": [
         {"period": "day", "map": "village", "x": 480, "y": 320},
         {"period": "night", "map": "village", "x": 640, "y": 448}
@@ -35,16 +36,19 @@
     },
     {
       "npc_id": "lao_liu", "name": "老刘", "role": "村长",
+      "persona": "当了十五年的老村长，带全村修过堤坝，正直热心爱操心，一讲道理就停不下来，视玩家为村里的新力量。",
       "schedule": [],
       "preferred_gifts": ["potato"]
     },
     {
       "npc_id": "ke_lin", "name": "克林", "role": "铁匠",
+      "persona": "沉默寡言的年轻铁匠，嘴笨手不笨，答应的事必定办到，对熟人才肯多说几句，玩家是他少有的知心人。",
       "schedule": [],
       "preferred_gifts": ["pumpkin"]
     },
     {
       "npc_id": "ai_yi", "name": "艾姨", "role": "园丁奶奶",
+      "persona": "村里年纪最长的园丁奶奶，慈祥温和记性好，爱用种地的道理讲人生，把玩家当自家孙辈疼爱，是最耐心的种植顾问。",
       "schedule": [],
       "preferred_gifts": ["radish"]
     }

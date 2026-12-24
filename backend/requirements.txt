@@ -6,3 +6,5 @@ cryptography>=42.0
 bcrypt>=4.1
 pyjwt>=2.8
 python-dotenv>=1.0
+openai>=1.40
+requests>=2.31

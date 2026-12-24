@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, Boolean, Column, DateTime, Double, Integer, String, func
+from sqlalchemy import JSON, Boolean, Column, DateTime, Double, Integer, String, UniqueConstraint, func
 
 from .base import Base
 
@@ -38,3 +38,16 @@ class Save(Base):
                   default=lambda: {"farm": {"tiles": []}, "village": {"tiles": []}})
     # 最近一次睡觉的现实时间戳（epoch 秒，DOUBLE 保证精度），用于连续睡觉防护
     last_sleep_at = Column(Double, nullable=True)
+
+
+class ChatSession(Base):
+    """（用户, NPC）独立对话会话；messages 不含系统指令，成对追加（M12）。"""
+
+    __tablename__ = "chat_sessions"
+    __table_args__ = (UniqueConstraint("user_id", "npc_id", name="uq_session_user_npc"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    npc_id = Column(String(16), nullable=False, index=True)
+    messages = Column(JSON, nullable=False, default=list)  # [{"role", "content"}]
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())

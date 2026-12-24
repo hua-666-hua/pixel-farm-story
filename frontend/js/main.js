@@ -1,37 +1,65 @@
-// ===== 入口：登录流程、游戏启动、rAF 主循环 =====
-import { getToken, getSave, savePlayerPos, clearToken } from "./api.js";
-import { TILE, getMap, entryPos } from "./world.js";
+// ===== 入口：登录流程、时钟系统、rAF 主循环、睡觉与种植接线 =====
+import { getToken, getSave, savePlayerPos, clearToken, gameSleep } from "./api.js";
+import { TILE, getMap, entryPos, HOUSE_DOOR } from "./world.js";
 import { player, setPos, update as updatePlayer } from "./player.js";
 import { updateCamera, draw } from "./render.js";
 import { initInput, consumePressed } from "./input.js";
-import { initUI, showLogin, showGame, updateHud } from "./ui.js";
+import { initUI, showLogin, showGame, updateHud, setPeriod, setDay,
+         showSleepModal, isModalOpen, showDayTransition, toast } from "./ui.js";
+import { HOTBAR, farm, setTilesFromSave, setInventory, selectTool,
+         tryFarmAction, seedCount, updateHotbarFor } from "./farm.js";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
 ctx.imageSmoothingEnabled = false; // 像素贴图阶段避免模糊
 
 let running = false;
 let lastTime = 0;
-let currentSave = null;
 
+// ===== 前端时钟：一天60秒=白天40+夜晚20，循环推进；天数只在睡觉时增加 =====
+const clock = {
+  elapsed: 0,   // 距上次睡觉的实际秒数（睡觉时上报后端）
+  period: "day",
+};
+
+function updateClock(dt) {
+  clock.elapsed += dt;
+  const pos = clock.elapsed % 60;
+  const night = pos >= 40;
+  const newPeriod = night ? "night" : "day";
+  if (newPeriod !== clock.period) {
+    clock.period = newPeriod;
+    setPeriod(night);
+  }
+}
+
+// ===== 主循环 =====
 function loop(now) {
   if (!running) return;
   const dt = Math.min((now - lastTime) / 1000, 0.1); // 帧率无关，切页签不跳变
   lastTime = now;
 
-  updatePlayer(dt);
+  if (!isModalOpen()) {
+    updatePlayer(dt);
+    updateClock(dt);
+  }
   const map = getMap(player.map);
   updateCamera(map);
-  draw(ctx, map);
+  draw(ctx, map, clock.period === "night");
 
-  // E 键切图（一次性消费，长按不会连续触发）
-  if (consumePressed("KeyE")) {
-    trySwitchMap(map);
+  if (!isModalOpen() && consumePressed("KeyE")) {
+    handleE(map);
+  }
+  // 数字键 1-6 切换手持
+  for (let i = 0; i < HOTBAR.length; i++) {
+    if (consumePressed(`Digit${i + 1}`)) {
+      selectTool(i);
+    }
   }
   requestAnimationFrame(loop);
 }
 
-// 玩家中心距路牌中心 48px 内即视为靠近
-function trySwitchMap(map) {
+// E 键优先级：路牌切图 > 农舍睡觉 > 农田动作
+function handleE(map) {
   for (const sign of map.signs) {
     const sx = sign.col * TILE + TILE / 2;
     const sy = sign.row * TILE + TILE / 2;
@@ -40,6 +68,12 @@ function trySwitchMap(map) {
       return;
     }
   }
+  if (player.map === HOUSE_DOOR.map
+      && Math.hypot(player.x - HOUSE_DOOR.x, player.y - HOUSE_DOOR.y) <= 48) {
+    showSleepModal(doSleep);
+    return;
+  }
+  tryFarmAction();
 }
 
 async function switchMap(toMap, entry) {
@@ -48,18 +82,50 @@ async function switchMap(toMap, entry) {
   try {
     await savePlayerPos(toMap, pos.x, pos.y); // api.md：切换地图位置入存档
   } catch (e) {
-    console.warn("位置保存失败:", e.message);
+    toast(`位置保存失败: ${e.message}`);
   }
 }
 
-function stopLoop() {
-  running = false;
+// ===== 睡觉：上报经过秒数 → 过天结算 → 黑屏过渡 → 刷新存档 =====
+async function doSleep(confirmed) {
+  if (!confirmed) return;
+  let resp;
+  try {
+    resp = await gameSleep(Math.floor(clock.elapsed));
+  } catch (e) {
+    toast(e.message); // 如"时间尚早"（白天早段）
+    return;
+  }
+  clock.elapsed = 0;
+  clock.period = "day";
+  setPeriod(false);
+  showDayTransition(resp.day, async () => {
+    setDay(resp.day);
+    try {
+      const save = await getSave();
+      applySave(save); // 生长结算/浇水重置以服务端为准
+    } catch (e) {
+      toast(`刷新存档失败: ${e.message}`);
+    }
+  });
+}
+
+// ===== 存档应用 =====
+function applySave(save) {
+  document.getElementById("hud-gold").textContent = `金币 ${save.gold}`;
+  setTilesFromSave(save.maps);
+  setInventory(save.inventory);
+  updateHotbarFor();
 }
 
 function startGame(save) {
-  currentSave = save;
   setPos(save.player_pos.x, save.player_pos.y, save.player_pos.map);
   updateHud(save);
+  applySave(save);
+  // 与存档时段衔接：夜晚存档从夜晚起点开始计时
+  clock.elapsed = save.period === "night" ? 40 : 0;
+  clock.period = save.period === "night" ? "night" : "day";
+  setPeriod(clock.period === "night");
   showGame();
   if (!running) {
     running = true;
@@ -80,7 +146,7 @@ async function tryResumeWithToken() {
 }
 
 // ===== 事件接线 =====
-window.addEventListener("auth:success", async (e) => {
+window.addEventListener("auth:success", async () => {
   try {
     const save = await getSave();
     startGame(save);
@@ -90,17 +156,17 @@ window.addEventListener("auth:success", async (e) => {
 });
 
 window.addEventListener("auth:unauthorized", () => {
-  stopLoop();
+  running = false;
   clearToken();
   showLogin("登录已过期，请重新登录");
 });
 
 window.addEventListener("auth:logout", () => {
-  stopLoop();
+  running = false;
   showLogin();
 });
 
 // ===== 启动 =====
-initUI();
+initUI(HOTBAR);
 initInput();
 tryResumeWithToken();

@@ -14,6 +14,7 @@ router = APIRouter(prefix="/api/save", tags=["存档"])
 class SaveUpdateRequest(BaseModel):
     # 仅客户端字段；其余字段即使传入也会被忽略
     player_pos: dict | None = None
+    player2_pos: dict | None = None  # 双人预留：null=单机
     tutorial_done: bool | None = None
 
 
@@ -30,7 +31,7 @@ def write_save(body: SaveUpdateRequest,
                db: Session = Depends(get_db)):
     save = save_service.get_or_create_save(db, current_user["id"])
     try:
-        save_service.update_client_fields(db, save, body.model_dump())
+        save_service.update_client_fields(db, save, body.model_dump(exclude_unset=True))
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
     return {

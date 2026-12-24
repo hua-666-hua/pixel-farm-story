@@ -11,6 +11,7 @@
 - **认证**：除"公共数据"外均需 JWT；请求头 `Authorization: Bearer <token>`。
 - **数据格式**：请求与响应均为 JSON。
 - **金币**：整数，禁止浮点。
+- **双人数据预留**：存档含可选 `player2_pos` 字段（`null` 表示单机；`{"map","x","y"}` 表示第二玩家位置），PUT /api/save 可选传入；`game_config.json` 含 `multiplayer` 占位配置（mode / 第二玩家键位映射）。单机模式行为完全不变，双人玩法后续阶段实现。
 - **CORS**：后端开启 CORS 白名单，允许前端本地静态服务器 `http://127.0.0.1:5500`（含 localhost）跨域访问；前端换端口部署时需同步修改 `backend/app/main.py` 的 `allow_origins`。
 - **错误结构**：统一 `{"detail": "错误原因中文描述"}`。
 - **错误码语义**：
@@ -106,6 +107,7 @@
   "tool_levels": {"hoe": 1, "can": 1},
   "tutorial_done": false,
   "player_pos": {"map": "farm", "x": 200, "y": 150},
+  "player2_pos": null,
   "inventory": [],
   "favor": {"pi_ye": 0, "lao_liu": 0, "ke_lin": 0, "ai_yi": 0},
   "tasks": [],
@@ -124,8 +126,8 @@
 |------|------|
 | 方法 | `PUT` |
 | 路径 | `/api/save` |
-| 功能 | 幂等覆盖式写入，一人一份，支持防抖高频调用（D1）。仅覆盖**客户端字段**（`player_pos`、`tutorial_done`）；请求中携带的服务端字段一律忽略 |
-| 请求参数 | `{"player_pos": {"map": "farm", "x": 210, "y": 160}, "tutorial_done": true}` |
+| 功能 | 幂等覆盖式写入，一人一份，支持防抖高频调用（D1）。仅覆盖**客户端字段**（`player_pos`、`player2_pos`、`tutorial_done`）；请求中携带的服务端字段一律忽略 |
+| 请求参数 | `{"player_pos": {"map": "farm", "x": 210, "y": 160}, "player2_pos": null, "tutorial_done": true}`（`player2_pos` 可选；传 `null` 表示单机，传 `{"map","x","y"}` 存第二玩家位置） |
 | 返回示例 | `{"saved": true, "saved_at": "2026-12-24T10:00:00"}` |
 | 错误码 | `401`；`422` 字段类型非法 |
 

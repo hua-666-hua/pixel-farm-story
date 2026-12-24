@@ -114,6 +114,17 @@ export function tileAt(map, col, row) {
   return map.grid[row][col];
 }
 
+// 农田可开垦范围（与后端 farm_area 2..17 × 2..9 一致）
+export const FARM_AREA = { x1: 2, y1: 2, x2: 17, y2: 9 };
+
+// 农舍门口（睡觉交互点，农舍 cols 30..33 / rows 4..7，门前 row 8）
+export const HOUSE_DOOR = { map: "farm", x: 31 * TILE + 16, y: 8 * TILE + 16 };
+
+export function inFarmArea(col, row) {
+  return col >= FARM_AREA.x1 && col <= FARM_AREA.x2
+    && row >= FARM_AREA.y1 && row <= FARM_AREA.y2;
+}
+
 // 切换入口格中心像素坐标
 export function entryPos(mapName, col, row) {
   return { x: col * TILE + TILE / 2, y: row * TILE + TILE / 2 };

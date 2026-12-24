@@ -13,6 +13,14 @@
     {"level": 4, "name": "挚友", "threshold": 100}
   ],
   "gift": {"normal_bonus": 3, "preferred_bonus": 8, "daily_limit": 1},
+  "multiplayer": {
+    "mode": "single",
+    "player2_keys": {
+      "up": "ArrowUp", "down": "ArrowDown",
+      "left": "ArrowLeft", "right": "ArrowRight",
+      "act": "Slash"
+    }
+  },
   "tasks": [
     {"task_id": "t_newbie_radish", "title": "新手收成", "npc_id": "lao_liu", "item_id": "radish", "count": 5, "reward_gold": 60, "reward_favor": 10},
     {"task_id": "t_potato_stock", "title": "土豆囤货", "npc_id": "pi_ye", "item_id": "potato", "count": 3, "reward_gold": 50, "reward_favor": 8},

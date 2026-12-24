@@ -27,6 +27,8 @@ class Save(Base):
     player_map = Column(String(16), nullable=False, default="farm")
     player_x = Column(Integer, nullable=False, default=200)
     player_y = Column(Integer, nullable=False, default=150)
+    # 双人数据预留：null=单机；{"map","x","y"} 为第二玩家位置
+    player2_pos = Column(JSON, nullable=True)
 
     tool_levels = Column(JSON, nullable=False, default=lambda: {"hoe": 1, "can": 1})  # M5
     inventory = Column(JSON, nullable=False, default=list)

@@ -67,3 +67,12 @@ export function getSave() {
 export function savePlayerPos(map, x, y) {
   return apiFetch("/api/save", { method: "PUT", auth: true, body: { player_pos: { map, x, y } } });
 }
+
+// 农场动作与睡觉（本阶段种植闭环）
+export function farmAction(action, body) {
+  return apiFetch(`/api/farm/${action}`, { method: "POST", auth: true, body });
+}
+
+export function gameSleep(elapsedSeconds) {
+  return apiFetch("/api/game/sleep", { method: "POST", auth: true, body: { elapsed_seconds: elapsedSeconds } });
+}

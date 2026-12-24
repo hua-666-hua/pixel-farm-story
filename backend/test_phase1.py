@@ -20,14 +20,15 @@ record(1, "GET /api/health", "200 且 database=ok", r.status_code,
        json.dumps(body, ensure_ascii=False),
        r.status_code == 200 and body.get("database") == "ok")
 
-# 2. register test02
+# 2. register test02（回归重跑时账号已存在，409 亦为正确行为）
 r = requests.post(f"{BASE}/api/auth/register",
                   json={"username": "test02", "password": "123456"})
 body = r.json()
 reg_token = body.get("token")
-record(2, "POST /api/auth/register (test02/123456)", "200 且返回 token", r.status_code,
+record(2, "POST /api/auth/register (test02/123456)",
+       "200 返回 token（首次）或 409（回归时已存在）", r.status_code,
        json.dumps(body, ensure_ascii=False),
-       r.status_code == 200 and bool(reg_token))
+       (r.status_code == 200 and bool(reg_token)) or r.status_code == 409)
 
 # 3. duplicate register
 r = requests.post(f"{BASE}/api/auth/register",

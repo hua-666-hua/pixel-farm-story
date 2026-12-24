@@ -1,6 +1,7 @@
 // ===== 渲染：可见区 tile 色块 + 色块小人；相机视口居中跟随、边缘不越界 =====
-import { TILE, VIEW_W, VIEW_H, TILE_INFO } from "./world.js";
+import { TILE, VIEW_W, VIEW_H, TILE_INFO, inFarmArea } from "./world.js";
 import { player } from "./player.js";
+import { farm, facingInfo, HOTBAR } from "./farm.js";
 
 export const camera = { x: 0, y: 0 };
 
@@ -21,7 +22,7 @@ export function updateCamera(map) {
   }
 }
 
-export function draw(ctx, map) {
+export function draw(ctx, map, night) {
   ctx.fillStyle = "#14181f"; // 地图外区域底色
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
@@ -43,7 +44,67 @@ export function draw(ctx, map) {
     }
   }
 
+  drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow);
+  drawFacingHighlight(ctx, map);
   drawPlayer(ctx);
+  if (night) {
+    // 夜晚整体变暗遮罩
+    ctx.fillStyle = "rgba(10, 10, 40, 0.45)";
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+}
+
+// 农田瓦片视觉：locked(底色)/tilled 深褐/湿土加深/作物随 stage 变化/mature 果实
+function drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow) {
+  if (map.name !== "farm") return;
+  const sx = camera.x, sy = camera.y;
+  for (let row = Math.max(startRow, 0); row <= endRow; row++) {
+    for (let col = Math.max(startCol, 0); col <= endCol; col++) {
+      if (!inFarmArea(col, row)) continue;
+      const t = farm.tiles[`${col},${row}`];
+      if (!t) continue; // locked 显示农田区底色即可
+      const px = col * TILE - sx;
+      const py = row * TILE - sy;
+      if (t.state === "tilled") {
+        ctx.fillStyle = "#8a6a45";
+        ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
+        if (t.watered) {
+          ctx.fillStyle = "#5e4a30"; // 当日湿土
+          ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
+        }
+      }
+      if (t.crop && !t.mature) {
+        // 幼苗色块随 stage 变大
+        const size = 6 + Math.min(t.stage, 3) * 4;
+        ctx.fillStyle = "#9edc72";
+        ctx.fillRect(px + (TILE - size) / 2, py + (TILE - size) / 2, size, size);
+      }
+      if (t.mature) {
+        // 成熟果实色块
+        ctx.fillStyle = CROP_COLORS[t.crop] || "#e5484d";
+        ctx.fillRect(px + 8, py + 8, TILE - 16, TILE - 16);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(px + 12, py + 12, 3, 3);
+      }
+    }
+  }
+}
+
+const CROP_COLORS = {
+  radish: "#e5484d",
+  potato: "#c98a4b",
+  tomato: "#d9453a",
+  pumpkin: "#e88a2a",
+};
+
+// 面向格高亮（farm 地图农田区内）
+function drawFacingHighlight(ctx, map) {
+  if (map.name !== "farm") return;
+  const { col, row, inArea } = facingInfo();
+  if (!inArea) return;
+  ctx.strokeStyle = "rgba(255, 235, 150, 0.9)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(col * TILE - camera.x + 1, row * TILE - camera.y + 1, TILE - 2, TILE - 2);
 }
 
 // 色块小人：头（肤色圆）+ 身体（蓝色）+ 双腿摆动；朝向用眼睛位置表现
@@ -85,4 +146,14 @@ function drawPlayer(ctx) {
     ctx.fillRect(px + 4, py - 16, 2, 2);
   }
   // up 朝向不画眼睛（后脑勺）
+
+  // 头顶手持物小图标
+  const held = HOTBAR[farm.toolIndex];
+  if (held) {
+    ctx.fillStyle = held.color;
+    ctx.fillRect(px - 5, py - 34, 10, 10);
+    ctx.strokeStyle = "rgba(255,255,255,0.8)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(px - 5.5, py - 34.5, 11, 11);
+  }
 }

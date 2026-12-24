@@ -7,13 +7,24 @@ const MOVE_KEYS = new Set([
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
 ]);
 
+// 输入框聚焦时完全放行：不 preventDefault、不写入游戏输入状态
+function isTyping() {
+  const el = document.activeElement;
+  return !!(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA"
+    || el.isContentEditable));
+}
+
 export function initInput() {
   window.addEventListener("keydown", (e) => {
+    if (isTyping()) return;
     if (MOVE_KEYS.has(e.code) || e.code === "KeyE") e.preventDefault();
     if (!down.has(e.code)) pressed.add(e.code); // e.repeat 不加入
     down.add(e.code);
   });
-  window.addEventListener("keyup", (e) => down.delete(e.code));
+  window.addEventListener("keyup", (e) => {
+    if (isTyping()) return;
+    down.delete(e.code);
+  });
   window.addEventListener("blur", () => down.clear());
 }
 

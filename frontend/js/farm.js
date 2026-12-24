@@ -1,2 +1,149 @@
-// 占位：种植逻辑 UI 与交互在后续阶段实现
-export const farmModule = {};
+// ===== 种植闭环：手持栏、面向格动作、乐观更新与回滚 =====
+import { TILE, getMap, inFarmArea } from "./world.js";
+import { player } from "./player.js";
+import { farmAction } from "./api.js";
+import { toast, updateHotbar, isModalOpen } from "./ui.js";
+
+// 手持栏 6 格（数字键 1-6）
+export const HOTBAR = [
+  { kind: "tool", id: "hoe",   name: "锄头",     color: "#8a6a45" },
+  { kind: "tool", id: "can",   name: "水壶",     color: "#4a90d9" },
+  { kind: "seed", id: "radish_seed",  name: "萝卜种子", product: "radish",  color: "#e5484d" },
+  { kind: "seed", id: "potato_seed",  name: "土豆种子", product: "potato",  color: "#c98a4b" },
+  { kind: "seed", id: "tomato_seed",  name: "番茄种子", product: "tomato",  color: "#d9453a" },
+  { kind: "seed", id: "pumpkin_seed", name: "南瓜种子", product: "pumpkin", color: "#e88a2a" },
+];
+
+export const farm = {
+  toolIndex: 0,
+  tiles: {},       // "col,row" -> 瓦片对象（缺省=locked）
+  inventory: [],   // 与存档 inventory 同步的引用副本
+};
+
+export function setTilesFromSave(maps) {
+  farm.tiles = {};
+  for (const t of (maps.farm && maps.farm.tiles) || []) {
+    farm.tiles[`${t.x},${t.y}`] = { ...t };
+  }
+}
+
+export function setInventory(inventory) {
+  farm.inventory = (inventory || []).map((i) => ({ ...i }));
+}
+
+function getTile(col, row) {
+  return farm.tiles[`${col},${row}`] || null;
+}
+
+function setTile(col, row, obj) {
+  if (obj === null) delete farm.tiles[`${col},${row}`];
+  else farm.tiles[`${col},${row}`] = obj;
+}
+
+export function seedCount(seedId) {
+  const item = farm.inventory.find((i) => i.item_id === seedId);
+  return item ? item.count : 0;
+}
+
+function addItem(itemId, delta) {
+  let item = farm.inventory.find((i) => i.item_id === itemId);
+  if (!item) {
+    if (delta <= 0) return;
+    item = { item_id: itemId, count: 0 };
+    farm.inventory.push(item);
+  }
+  item.count += delta;
+  if (item.count <= 0) farm.inventory = farm.inventory.filter((i) => i !== item);
+}
+
+// 面向格：玩家所在格 + 朝向偏移
+export function facingTile() {
+  const col = Math.floor(player.x / TILE);
+  const row = Math.floor(player.y / TILE);
+  const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[player.facing];
+  return { col: col + d[0], row: row + d[1] };
+}
+
+// 当前面向信息（渲染高亮与动作判定共用）
+export function facingInfo() {
+  const { col, row } = facingTile();
+  return { col, row, tile: getTile(col, row), inArea: inFarmArea(col, row) };
+}
+
+export function selectTool(index) {
+  if (index < 0 || index >= HOTBAR.length) return;
+  farm.toolIndex = index;
+  updateHotbar(HOTBAR, farm.toolIndex, seedCount);
+}
+
+// 供外部（main.js）刷新手持栏
+export function updateHotbarFor() {
+  updateHotbar(HOTBAR, farm.toolIndex, seedCount);
+}
+
+// 乐观更新：先改本地，成功后用服务端数据覆盖，失败回滚 + toast
+function optimisticApply(kind, col, row, slot) {
+  const prevTile = getTile(col, row);
+  const prevInv = farm.inventory.map((i) => ({ ...i }));
+  const tile = prevTile ? { ...prevTile } : null;
+
+  if (kind === "till") {
+    setTile(col, row, { x: col, y: row, state: "tilled" });
+  } else if (kind === "plant") {
+    setTile(col, row, {
+      x: col, y: row, state: "tilled", crop: slot.product,
+      stage: 0, watered: false, mature: false,
+    });
+    addItem(slot.id, -1);
+  } else if (kind === "water") {
+    setTile(col, row, { ...prevTile, watered: true });
+  } else if (kind === "harvest") {
+    setTile(col, row, { x: col, y: row, state: "tilled" });
+    addItem(slot.product, 1);
+  }
+  updateHotbar(HOTBAR, farm.toolIndex, seedCount);
+  return () => {  // 回滚函数
+    setTile(col, row, prevTile);
+    farm.inventory = prevInv;
+    updateHotbar(HOTBAR, farm.toolIndex, seedCount);
+  };
+}
+
+function applyServerResult(resp) {
+  if (resp.tiles) {
+    for (const t of resp.tiles) farm.tiles[`${t.x},${t.y}`] = { ...t };
+  }
+  if (resp.inventory) farm.inventory = resp.inventory.map((i) => ({ ...i }));
+  updateHotbar(HOTBAR, farm.toolIndex, seedCount);
+}
+
+export async function tryFarmAction() {
+  if (player.map !== "farm" || isModalOpen()) return;
+  const slot = HOTBAR[farm.toolIndex];
+  const { col, row, tile } = facingInfo();
+
+  // 优先级：成熟地块收获 > 当前工具动作
+  let kind = null;
+  let seedId = null;
+  if (tile && tile.mature) {
+    kind = "harvest";
+  } else if (slot.kind === "seed") {
+    kind = "plant";
+    seedId = slot.id;
+  } else if (slot.id === "hoe") {
+    kind = "till";
+  } else if (slot.id === "can") {
+    kind = "water";
+  } else {
+    return;
+  }
+
+  const rollback = optimisticApply(kind, col, row, slot);
+  try {
+    const resp = await farmAction(kind, { map: "farm", x: col, y: row, seed_id: seedId });
+    applyServerResult(resp); // 服务端权威数据覆盖
+  } catch (e) {
+    rollback();
+    toast(e.message); // 后端 detail 原因
+  }
+}

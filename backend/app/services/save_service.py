@@ -29,6 +29,7 @@ def save_to_dict(save: Save) -> dict:
         "tool_levels": save.tool_levels,
         "tutorial_done": save.tutorial_done,
         "player_pos": {"map": save.player_map, "x": save.player_x, "y": save.player_y},
+        "player2_pos": save.player2_pos,
         "inventory": save.inventory,
         "favor": save.favor,
         "tasks": save.tasks,
@@ -60,6 +61,22 @@ def update_client_fields(db: Session, save: Save, data: dict) -> None:
         if not isinstance(tutorial_done, bool):
             raise ValueError("tutorial_done 必须为布尔值")
         save.tutorial_done = tutorial_done
+    # 双人数据预留：键存在才处理（null 清空为单机，对象存第二玩家位置）
+    if "player2_pos" in data:
+        p2 = data["player2_pos"]
+        if p2 is None:
+            save.player2_pos = None
+        elif isinstance(p2, dict):
+            p2_map = p2.get("map")
+            if p2_map is not None and p2_map not in VALID_MAPS:
+                raise ValueError(f"player2_pos.map 必须为 {'/'.join(VALID_MAPS)}")
+            p2_x = p2.get("x", 200)
+            p2_y = p2.get("y", 150)
+            if not isinstance(p2_x, int) or not isinstance(p2_y, int):
+                raise ValueError("player2_pos.x/y 必须为整数")
+            save.player2_pos = {"map": p2_map or save.player_map, "x": p2_x, "y": p2_y}
+        else:
+            raise ValueError("player2_pos 必须为 null 或 {map,x,y} 对象")
     db.commit()
 
 

@@ -104,6 +104,7 @@ function loop(now) {
 
 // E 键优先级：路牌切图 > NPC 面板 > 农舍睡觉 > 农田动作
 function handleE(map) {
+  if (isModalOpen()) return; // 面板打开期间禁用对话交互键（防连按重入）
   for (const sign of map.signs) {
     const sx = sign.col * TILE + TILE / 2;
     const sy = sign.row * TILE + TILE / 2;
@@ -267,6 +268,7 @@ const chat = {
   npcId: null,
   view: "chat", // chat | gift（送礼物品选择视图）
   sending: false,
+  seq: 0,       // 请求序号：响应返回时只接受最新序号，过期响应丢弃
 };
 
 function chatNpc() {
@@ -276,6 +278,7 @@ function chatNpc() {
 }
 
 function openChat(npc) {
+  if (isModalOpen()) return; // 面板打开期间连按 E 不重复打开/发请求
   chat.npcId = npc.npc_id;
   chat.view = "chat";
   if (!chat.logs[npc.npc_id]) chat.logs[npc.npc_id] = [];
@@ -324,11 +327,13 @@ async function sendChat(text, giftItemId = null) {
   if (!text || chat.sending || !chat.npcId) return;
   const npcId = chat.npcId;
   const log = chat.logs[npcId];
+  const seq = ++chat.seq; // 本次请求序号
   chat.sending = true;
   log.push({ role: "user", text });
   renderChatView();
   try {
     const resp = await npcChat(npcId, text, giftItemId);
+    if (seq !== chat.seq) return; // 过期响应：已 newer 请求，直接丢弃
     log.push({ role: "npc", text: resp.reply, actions: resp.actions || [] });
     chat.favor[npcId] = resp.favor;
     if (typeof resp.gold === "number") {
@@ -343,11 +348,14 @@ async function sendChat(text, giftItemId = null) {
       try { setInventory((await getSave()).inventory); updateHotbarFor(); } catch { /* 忽略 */ }
     }
   } catch (e) {
+    if (seq !== chat.seq) return; // 过期响应的错误同样丢弃
     toast(e.message); // 如"今天已经送过礼物了（M8 每日限1次）"
     log.push({ role: "npc", text: `（${e.message}）` });
   } finally {
-    chat.sending = false;
-    renderChatView();
+    if (seq === chat.seq) { // 仅最新请求负责收尾（发送态/重绘）
+      chat.sending = false;
+      renderChatView();
+    }
   }
 }
 

@@ -9,7 +9,8 @@ import { initInput, consumePressed, clearPressed } from "./input.js";
 import { initUI, showLogin, showGame, updateHud, setPeriod, setDay,
          showSleepModal, isModalOpen, showDayTransition, toast,
          setGold, setSleepyHint, openPanel, closePanel, refreshPanel,
-         renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal } from "./ui.js";
+         renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal,
+         renderBackpackPanel } from "./ui.js";
 import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
          tryFarmAction, itemCount, updateHotbarFor } from "./farm.js";
 import { npcNear } from "./npc.js";
@@ -83,9 +84,12 @@ function loop(now) {
   if (consumePressed("KeyE")) {
     handleE(map);
   }
-  // J：只读任务日志
+  // J：只读任务日志；B：背包面板（M16）
   if (consumePressed("KeyJ")) {
     openJournal();
+  }
+  if (consumePressed("KeyB")) {
+    openBackpack();
   }
   // 数字键 1-6 切换手持
   for (let i = 0; i < HOTBAR.length; i++) {
@@ -261,6 +265,20 @@ async function openJournal() {
     } catch (e) {
       toast(e.message);
     }
+  });
+}
+
+// B 键：背包面板（数据实时取自 farm.inventory，收获后自动同步刷新）
+function openBackpack() {
+  openPanel("背包（B）", () => {
+    renderBackpackPanel(farm.inventory, {
+      // 农产品 id === 作物 id；种子 id 为 xx_seed，映射回作物色值
+      cropIdOf(itemId) {
+        const c = world.cfg.crops.find((c) => c.crop_id === itemId || c.seed_id === itemId);
+        return c ? c.crop_id : null;
+      },
+      itemName: (id) => world.itemNames[id] || id,
+    });
   });
 }
 

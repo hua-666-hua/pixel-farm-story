@@ -319,6 +319,13 @@ button {
 
 .panel-note { font-size: 12px; color: #8a94a6; margin-top: 10px; }
 
+/* 背包面板：农产品/种子两列 */
+.panel-cols { display: flex; gap: 18px; }
+
+.panel-col { flex: 1; min-width: 0; }
+
+.panel-col .panel-note { margin-top: 0; margin-bottom: 6px; }
+
 /* ===== 过天黑屏渐变 ===== */
 #fade {
   position: absolute;

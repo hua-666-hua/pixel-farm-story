@@ -100,7 +100,7 @@ export function buildHotbar(hotbar) {
   });
 }
 
-// 手持栏刷新：选中高亮 + 种子数量
+// 手持栏刷新：选中高亮 + 种子数量；任何背包变动同步刷新已打开的面板（背包/商店等）
 export function updateHotbar(hotbar, toolIndex, seedCountFn) {
   document.querySelectorAll("#hotbar .slot").forEach((slot, i) => {
     slot.classList.toggle("selected", i === toolIndex);
@@ -108,6 +108,7 @@ export function updateHotbar(hotbar, toolIndex, seedCountFn) {
     const countEl = slot.querySelector(".count");
     countEl.textContent = item.kind === "seed" ? ` ×${seedCountFn(item.id)}` : "";
   });
+  refreshPanel();
 }
 
 // ===== toast（动作失败显示后端 detail）=====
@@ -328,6 +329,33 @@ export function renderJournal(tasks, ctx) {
     + `<div class="panel-note">— 已完成（${done.length}）—</div>`
     + (done.map(line).join("") || `<div class="panel-empty">暂无完成记录</div>`)
     + `</div>`;
+}
+
+// ===== 背包面板（B 键，M16）：农产品 / 种子分两列，数据实时取自 farm.inventory =====
+// ctx: { cropIdOf(itemId), itemName(itemId) }
+export function renderBackpackPanel(items, ctx) {
+  const row = (item, cropId) => rowHtml({
+    title: `${ctx.itemName(item.item_id)} ×${item.count}`,
+    swatch: CROP_COLORS[cropId] || "#999",
+  });
+  const crops = [];
+  const seeds = [];
+  for (const item of items) {
+    const cropId = ctx.cropIdOf(item.item_id);
+    if (item.item_id === cropId) crops.push(row(item, cropId)); // id 即作物 id → 农产品
+    else seeds.push(row(item, cropId || "seed")); // 其余（xx_seed 等）→ 种子
+  }
+  $("panel-body").innerHTML = `<div class="panel-cols">
+    <div class="panel-col">
+      <div class="panel-note">— 农产品 —</div>
+      <div class="panel-list">${crops.join("") || `<div class="panel-empty">暂无农产品<br>去农场收获吧</div>`}</div>
+    </div>
+    <div class="panel-col">
+      <div class="panel-note">— 种子 —</div>
+      <div class="panel-list">${seeds.join("") || `<div class="panel-empty">暂无种子<br>去杂货店买点吧</div>`}</div>
+    </div>
+  </div>
+  <div class="panel-note">锄头/水壶常驻手持栏，升级找克林；种子选中后按 E 播种</div>`;
 }
 
 // 面板内色值（与手持栏/农田果实色一致）

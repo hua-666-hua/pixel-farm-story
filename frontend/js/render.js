@@ -82,11 +82,18 @@ function drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow) {
         ctx.fillRect(px + (TILE - size) / 2, py + (TILE - size) / 2, size, size);
       }
       if (t.mature) {
-        // 成熟果实色块
+        // 成熟：果实放大至 tile 45% + 轻微上下浮动 + 地块高亮描边（一眼识别可收获）
+        const bob = Math.round(Math.sin(performance.now() / 280 + col * 3.1 + row * 1.7) * 2);
+        const size = Math.round(TILE * 0.45);
+        const fx = px + (TILE - size) / 2;
+        const fy = py + (TILE - size) / 2 + bob;
+        ctx.strokeStyle = "rgba(255, 230, 120, 0.95)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(px + 1.5, py + 1.5, TILE - 3, TILE - 3);
         ctx.fillStyle = CROP_COLORS[t.crop] || "#e5484d";
-        ctx.fillRect(px + 8, py + 8, TILE - 16, TILE - 16);
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(px + 12, py + 12, 3, 3);
+        ctx.fillRect(fx, fy, size, size);
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        ctx.fillRect(fx + 2, fy + 2, 3, 3);
       }
     }
   }

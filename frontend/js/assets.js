@@ -31,15 +31,17 @@ export const ASSET_MAP = {
     stone: ["tileset/tileset.png", 50, 198, 11, 8],    // 石子
   },
 
-  // 完整建筑（buildings.png 640×640）：底边对齐占地格底边，等比缩放
+  // 完整建筑：商店=中屋E、铁匠铺=拱门谷仓F（透空拱门已补深色门口阴影，见
+  // buildings/smithy_barn.png）、农舍=宽屋G（同上补色，farmhouse_arch.png）、
+  // 民房=四栋小屋 B/C/D2/D4。底边对齐占地底边，等比缩放
   buildings: {
-    shop:      ["buildings/buildings.png", 140, 20, 36, 56],  // 皮氏杂货（蓝顶窄楼）
-    smithy:    ["buildings/buildings.png", 12, 128, 68, 46],  // 铁匠铺（拱棚木谷仓）
-    farmHouse: ["buildings/buildings.png", 188, 72, 24, 36],  // 农舍（小屋）
-    h1:        ["buildings/buildings.png", 180, 24, 24, 36],
-    h2:        ["buildings/buildings.png", 236, 24, 24, 36],
-    h3:        ["buildings/buildings.png", 188, 72, 24, 36],
-    h4:        ["buildings/buildings.png", 236, 64, 24, 32],
+    shop:      ["buildings/buildings.png", 140, 20, 36, 56],      // 中屋E
+    smithy:    ["buildings/smithy_barn.png", 0, 0, 88, 56],       // 拱门谷仓F（补色）
+    farmHouse: ["buildings/farmhouse_arch.png", 0, 0, 55, 24],    // 宽屋G（补色）
+    h1:        ["buildings/buildings.png", 180, 24, 24, 36],      // 小屋B
+    h2:        ["buildings/buildings.png", 188, 72, 24, 36],      // 小屋C
+    h3:        ["buildings/buildings.png", 236, 24, 24, 36],      // 小屋D2
+    h4:        ["buildings/buildings.png", 236, 64, 24, 32],      // 小屋D4
   },
 
   // 建筑占地（与 world.js 地图 grid 对齐）+ 缩放倍率 + 空气墙
@@ -47,14 +49,14 @@ export const ASSET_MAP = {
   // （防止站上屋顶穿帮），渲染锚点与玩家/NPC 碰撞共用本声明
   buildingSpots: {
     farm: [
-      { rect: [30, 4, 33, 7], key: "farmHouse", scale: 3, collision: [1, 1, 2, 3] },
+      { rect: [30, 4, 33, 7], key: "farmHouse", scale: 2.5, collision: [0, 2, 4, 2] },
     ],
     village: [
-      { rect: [7, 5, 11, 9],   key: "shop",    scale: 3,   collision: [1, 0, 3, 5] },
-      { rect: [24, 5, 28, 9],  key: "smithy",  scale: 2.5, collision: [0, 2, 5, 3] },
-      { rect: [3, 20, 5, 22],  key: "h1", scale: 2,   collision: [1, 1, 2, 2] },
-      { rect: [12, 20, 14, 22], key: "h2", scale: 2,  collision: [1, 1, 2, 2] },
-      { rect: [22, 19, 24, 21], key: "h3", scale: 2.5, collision: [1, 1, 2, 2] },
+      { rect: [7, 5, 11, 9],   key: "shop",    scale: 3, collision: [1, 0, 3, 5] },
+      { rect: [24, 5, 28, 9],  key: "smithy",  scale: 2, collision: [0, 2, 5, 3] },
+      { rect: [3, 20, 5, 22],  key: "h1", scale: 2, collision: [1, 1, 2, 2] },
+      { rect: [12, 20, 14, 22], key: "h2", scale: 2, collision: [1, 1, 2, 2] },
+      { rect: [22, 19, 24, 21], key: "h3", scale: 2, collision: [1, 1, 2, 2] },
       { rect: [31, 20, 33, 22], key: "h4", scale: 2.5, collision: [1, 1, 2, 2] },
     ],
   },

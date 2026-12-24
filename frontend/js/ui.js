@@ -1,6 +1,7 @@
 // ===== UI：登录/注册表单、错误提示、HUD、退出按钮 =====
 import { login, register, clearToken, setToken } from "./api.js";
 import { USE_SPRITES, ASSET_MAP, assetPath, sprite } from "./assets.js";
+import { currentSeason } from "./season.js"; // 任务三：HUD/转盘季节显示
 
 // ===== 贴图图标：swatch 色块兜底，img 加载失败时露出底色 =====
 function iconHtml(iconPath, fallbackColor) {
@@ -86,7 +87,14 @@ export function setSleepyHint(visible) {
 
 function setDayText(night) {
   const day = $("hud-day").dataset.day || "1";
-  $("hud-day").textContent = `第 ${day} 天 · ${night ? "夜晚" : "白天"}`;
+  $("hud-day").textContent = `第 ${day} 天 · ${night ? "夜晚" : "白天"} · ${currentSeason().name}`;
+}
+
+// 转盘底部季节小字（仅变化时写 DOM，避免每帧重排）
+function syncDialSeason() {
+  const el = $("dial-season");
+  const name = currentSeason().name;
+  if (el.textContent !== name) el.textContent = name;
 }
 
 // 时段实时显示（前端时钟驱动）
@@ -144,6 +152,7 @@ export function initDayDial(dayDur, nightDur) {
 export function updateDayDial(elapsed, night) {
   dial.elapsed = elapsed;
   dial.night = night;
+  syncDialSeason(); // 任务三：转盘底部季节小字
 }
 
 function drawDayDial() {

@@ -17,6 +17,7 @@ import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool
 import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs, setNpcFavor, setNpcFavorOne } from "./npc.js";
 import { grove, setGroveFromSave, groveActionKind, tryGroveAction } from "./grove.js";
 import { maybePlayOpening, cinematicActive, playLevelUpCinematic } from "./cinematic.js";
+import { updateSeason } from "./season.js"; // 任务三：季节由天数推导（纯展示）
 import { loadSprites, ASSET_MAP } from "./assets.js";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
@@ -227,6 +228,7 @@ function finishDayTransition(resp) {
   setPeriod(false);
   setSleepyHint(false);
   showDayTransition(resp.day, async () => {
+    updateSeason(resp.day, world.cfg && world.cfg.season); // 任务三：跨天同步季节（HUD/色罩/聊天语境）
     setDay(resp.day);
     spawnAt(); // 新的一天：在农舍门口醒来
     spawnFadeIn();
@@ -534,6 +536,7 @@ async function startGame(save) {
   spawnFadeIn(); // 出生瞬间 0.5s 淡入
   const tcfg = world.cfg.time || {};
   initDayDial(tcfg.day_duration || 40, tcfg.night_duration || 20); // 昼夜转盘（时长来自 config）
+  updateSeason(save.day, world.cfg.season); // 任务三：登录时按天数定季节
   updateHud(save);
   applySave(save);
   // 与存档时段衔接：夜晚存档停在夜晚，等待睡觉过日（M21）

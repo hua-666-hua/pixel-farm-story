@@ -5,6 +5,7 @@ import { farm, facingInfo, HOTBAR } from "./farm.js";
 import { npcs, npcNear, npcFavor } from "./npc.js";
 import { grove, plantTarget } from "./grove.js";
 import { ASSET_MAP, sprite, drawEntry, drawSprite } from "./assets.js";
+import { currentSeason } from "./season.js"; // 任务三：换季色调 + 冬雪（纯展示）
 
 export const camera = { x: 0, y: 0 };
 
@@ -97,10 +98,75 @@ export function draw(ctx, map, night) {
   drawPlayer(ctx);
   drawTrees(ctx, map, false); // 树层（人物脚上方的一半：树冠遮挡人物）
   drawGroveHints(ctx, map);
+  drawSeasonTint(ctx); // 任务三：换季全屏色调罩（夜晚遮罩之下）
   if (night) {
     // 夜晚整体变暗遮罩
     ctx.fillStyle = "rgba(10, 10, 40, 0.45)";
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  drawSnow(ctx); // 任务三：冬天顶部飘雪粒子（最上层）
+}
+
+// ===== 季节色罩（任务三，纯展示）：春嫩绿轻罩 / 夏暖黄高饱和 / 秋橙金 / 冬提亮降饱和 =====
+// 过渡 1 秒渐变（新旧色插值），不引入图片素材；作物/商店等玩法完全不受影响。
+const SEASON_TINTS = {
+  春: [140, 235, 140, 0.10],
+  夏: [255, 200, 80, 0.15],
+  秋: [230, 140, 50, 0.16],
+  冬: [205, 224, 255, 0.20],
+};
+const TINT_FADE_MS = 1000;
+const seasonBlend = { name: null, from: SEASON_TINTS.春.slice(), start: 0 };
+let seasonLastNow = 0;
+
+function mixTint(a, b, t) {
+  return a.map((v, i) => v + (b[i] - v) * t);
+}
+
+function drawSeasonTint(ctx) {
+  const season = currentSeason();
+  const target = SEASON_TINTS[season.name] || SEASON_TINTS.春;
+  const now = performance.now();
+  if (season.name !== seasonBlend.name) {
+    // 换季：以当前显示色为新旧色起点，1 秒渐变到目标色
+    const t = Math.min((now - seasonBlend.start) / TINT_FADE_MS, 1);
+    seasonBlend.from = seasonBlend.name === null ? target.slice() : mixTint(seasonBlend.from, seasonBlend.toRef, t);
+    seasonBlend.toRef = target;
+    seasonBlend.name = season.name;
+    seasonBlend.start = now;
+  }
+  const t = Math.min((now - seasonBlend.start) / TINT_FADE_MS, 1);
+  const [r, g, b, a] = mixTint(seasonBlend.from, seasonBlend.toRef, t);
+  ctx.fillStyle = `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${a.toFixed(3)})`;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+}
+
+// ===== 冬雪粒子（任务三）：仅冬天绘制，屏幕空间下落 + 横向摆动 =====
+const snow = { flakes: null, lastNow: 0 };
+
+function drawSnow(ctx) {
+  if (currentSeason().name !== "冬") return;
+  const now = performance.now();
+  const dt = Math.min((now - (snow.lastNow || now)) / 1000, 0.1);
+  snow.lastNow = now;
+  if (!snow.flakes) {
+    snow.flakes = Array.from({ length: 70 }, () => ({
+      x: Math.random() * VIEW_W,
+      y: Math.random() * VIEW_H,
+      v: 22 + Math.random() * 40,       // 下落速度 px/s
+      r: 1 + Math.random() * 1.8,       // 雪花半径
+      phase: Math.random() * Math.PI * 2,
+      sway: 8 + Math.random() * 14,     // 横向摆动幅度
+    }));
+  }
+  ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+  for (const f of snow.flakes) {
+    f.y += f.v * dt;
+    f.x += Math.sin(now / 1000 + f.phase) * f.sway * dt;
+    if (f.y > VIEW_H + 4) { f.y = -4; f.x = Math.random() * VIEW_W; }
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 

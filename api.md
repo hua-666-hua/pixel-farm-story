@@ -158,11 +158,20 @@
     {"level": 4, "name": "挚友", "threshold": 100}
   ],
   "gift": {"normal_bonus": 3, "preferred_bonus": 8, "daily_limit": 1},
+  "favor_milestones": [
+    {"threshold": 20, "gold": 30},
+    {"threshold": 50, "gold": 80},
+    {"threshold": 100, "gold": 150}
+  ],
   "tasks": [
-    {"task_id": "t_newbie_radish", "title": "新手收成", "npc_id": "lao_liu", "item_id": "radish", "count": 5, "reward_gold": 60, "reward_favor": 10},
-    {"task_id": "t_potato_stock", "title": "土豆囤货", "npc_id": "pi_ye", "item_id": "potato", "count": 3, "reward_gold": 50, "reward_favor": 8},
-    {"task_id": "t_tomato_dinner", "title": "晚餐食材", "npc_id": "ke_lin", "item_id": "tomato", "count": 2, "reward_gold": 55, "reward_favor": 8},
-    {"task_id": "t_pumpkin_gift", "title": "南瓜贺礼", "npc_id": "ai_yi", "item_id": "pumpkin", "count": 1, "reward_gold": 70, "reward_favor": 12}
+    {"task_id": "t_newbie_radish", "title": "新手收成", "npc_id": "lao_liu", "item_id": "radish", "count": 5, "reward_gold": 60, "reward_favor": 10,
+     "description": "村里就指望你们这些新农人了。收 5 根萝卜来给大伙儿看看收成，也让老汉我在公告栏上扬扬眉。"},
+    {"task_id": "t_potato_stock", "title": "土豆囤货", "npc_id": "pi_ye", "item_id": "potato", "count": 3, "reward_gold": 50, "reward_favor": 8,
+     "description": "店里土豆最近缺货，收 3 个土豆来，我这账算得飞快，价钱绝不会亏了你。"},
+    {"task_id": "t_tomato_dinner", "title": "晚餐食材", "npc_id": "ke_lin", "item_id": "tomato", "count": 2, "reward_gold": 55, "reward_favor": 8,
+     "description": "炉子边一个人吃饭没滋味。带 2 个番茄来，晚饭就算你一份。"},
+    {"task_id": "t_pumpkin_gift", "title": "南瓜贺礼", "npc_id": "ai_yi", "item_id": "pumpkin", "count": 1, "reward_gold": 70, "reward_favor": 12,
+     "description": "花园的地气正好。挑个最大最圆的南瓜带来给奶奶瞧瞧，奶奶给你讲讲种地的道理。"}
   ],
   "tool_upgrade": {
     "hoe": {"price": 300, "effect": "开垦范围 1×1 → 3×3"},
@@ -172,17 +181,42 @@
   "npcs": [
     {
       "npc_id": "pi_ye", "name": "皮爷", "role": "杂货店老板",
-      "schedule": [{"period": "day", "map": "village", "x": 480, "y": 320}, {"period": "night", "map": "village", "x": 640, "y": 448}],
+      "schedule": [
+        {"period": "day", "map": "village", "x": 480, "y": 320, "wander_radius": 48},
+        {"period": "night", "map": "village", "x": 640, "y": 448}
+      ],
       "preferred_gifts": ["tomato"]
     },
-    {"npc_id": "lao_liu", "name": "老刘", "role": "村长", "schedule": [], "preferred_gifts": ["potato"]},
-    {"npc_id": "ke_lin", "name": "克林", "role": "铁匠", "schedule": [], "preferred_gifts": ["pumpkin"]},
-    {"npc_id": "ai_yi", "name": "艾姨", "role": "园丁奶奶", "schedule": [], "preferred_gifts": ["radish"]}
+    {
+      "npc_id": "lao_liu", "name": "老刘", "role": "村长",
+      "schedule": [
+        {"period": "day", "map": "village", "x": 496, "y": 432, "wander_radius": 56},
+        {"period": "night", "map": "village", "x": 432, "y": 752}
+      ],
+      "preferred_gifts": ["potato"]
+    },
+    {
+      "npc_id": "ke_lin", "name": "克林", "role": "铁匠",
+      "schedule": [
+        {"period": "day", "map": "village", "x": 848, "y": 336, "wander_radius": 40},
+        {"period": "night", "map": "village", "x": 752, "y": 720}
+      ],
+      "preferred_gifts": ["pumpkin"]
+    },
+    {
+      "npc_id": "ai_yi", "name": "艾姨", "role": "园丁奶奶",
+      "schedule": [
+        {"period": "day", "map": "village", "x": 1040, "y": 432,
+         "roam": [{"x": 1040, "y": 432}, {"x": 688, "y": 496}]},
+        {"period": "night", "map": "village", "x": 1040, "y": 752}
+      ],
+      "preferred_gifts": ["radish"]
+    }
   ]
 }
 ```
 
-> `schedule` 为时段→位置映射（草案坐标仅示意，开发时按地图数据填充）；`preferred_gifts` 为 M8 约定的偏好物品表（AI 起草，确认后生效）。
+> `schedule` 为时段→像素坐标映射：白天在日程点附近缓慢随机踱步（`wander_radius` 为游走半径；`roam` 存在时改为在给定点之间往返巡逻）；夜晚走回 `night` 位置后静止。`preferred_gifts` 为 M8 约定的偏好物品表。`favor_milestones` 为好感里程碑一次性金币奖励（每 NPC 每档仅一次）。
 
 ---
 
@@ -299,7 +333,8 @@
 {
   "tasks": [
     {"task_id": "t_1a2b", "title": "新手收成", "npc_id": "lao_liu", "item_id": "radish", "count": 5,
-     "reward_gold": 60, "reward_favor": 10, "status": "active", "created_day": 3}
+     "reward_gold": 60, "reward_favor": 10, "status": "active", "created_day": 3,
+     "description": "村里就指望你们这些新农人了。收 5 根萝卜来给大伙儿看看收成，也让老汉我在公告栏上扬扬眉。"}
   ]
 }
 ```
@@ -328,12 +363,15 @@
 
 ```json
 {
-  "gold": 120,
+  "gold": 150,
   "favor": {"pi_ye": 0, "lao_liu": 10, "ke_lin": 0, "ai_yi": 0},
   "inventory": [],
+  "milestones": [],
   "task": {"task_id": "t_1a2b", "status": "completed"}
 }
 ```
+
+> `milestones`：本次交付使好感跨过里程碑阈值时一次性发放的金币档位列表（如 `[{"threshold": 20, "gold": 30}]`），每 NPC 每档仅一次；未跨过时为 `[]`。
 
 ### 3.11 工具升级
 
@@ -401,6 +439,7 @@
 {
   "reply": "哎哟，你那块萝卜浇过水了，明天就能收啦，到时候给奶奶留两根。",
   "fallback": false,
+  "gold": 50,
   "favor": {"points": 12, "delta": 0, "level": 1, "level_name": "陌生"},
   "actions": [
     {"type": "query_farm", "summary": "农田有 3 块萝卜，2 块已浇水，最快明天成熟"}
@@ -408,15 +447,19 @@
 }
 ```
 
-**返回示例（送礼）：**
+> `gold`：对话可能触发里程碑奖励，返回最新金币供前端同步 HUD。
+
+**返回示例（送礼 + 升档触发里程碑）：**
 
 ```json
 {
-  "reply": "哎呀，萝卜！奶奶最爱这个了，谢谢你呀。",
+  "reply": "哎呀，萝卜！奶奶最爱这个了，谢谢你呀。咱们这下更熟啦。",
   "fallback": false,
-  "favor": {"points": 15, "delta": 3, "level": 1, "level_name": "陌生"},
+  "gold": 80,
+  "favor": {"points": 23, "delta": 8, "level": 2, "level_name": "相识"},
   "actions": [
-    {"type": "gift", "item_id": "radish", "favor_delta": 3}
+    {"type": "gift", "item_id": "radish", "favor_delta": 8, "summary": "赠送了萝卜×1，好感 +8"},
+    {"type": "milestone", "summary": "好感达到 20，获得 30 金币奖励"}
   ]
 }
 ```
@@ -447,6 +490,8 @@
 | 游戏状态注入 | 日期、时段、好感度等级、农场概况（M11：农场+金币，背包仅汇总） |
 | 兜底（M13） | LLM 失败/超时返回 `fallback: true`，`reply` 为该 NPC 固定台词，无任何状态副作用 |
 | 任务上限 | NPC 经工具发布任务时校验进行中任务 <3（M10），超出则工具返回失败，NPC 改口 |
+| 好感里程碑 | 好感跨过 `favor_milestones` 阈值（20/50/100）时服务端一次性发放 30/80/150 金币（每 NPC 每档仅一次，幂等）：送礼通道当场发放并写入 `actions`；任务交付通道在 deliver 响应 `milestones` 字段返回。已发放档位持久化于 `backend/data/memory/{user_id}_{npc_id}.json` |
+| 升档提及标记 | 好感等级高于上次对话记录时，系统指令自动注入"主动向玩家提及升档"提示（如克林变朋友后话变多），NPC 自然表达态度变化；已提及档位持久化于记忆文件 |
 
 ---
 

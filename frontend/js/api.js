@@ -105,3 +105,11 @@ export function deliverTask(taskId) {
 export function upgradeTool(toolId) {
   return apiFetch("/api/game/upgrade", { method: "POST", auth: true, body: { tool_id: toolId } });
 }
+
+// ===== NPC 智能体对话（gift_item_id：送礼通道，可空） =====
+export function npcChat(npcId, message, giftItemId = null) {
+  return apiFetch("/api/npc/chat", {
+    method: "POST", auth: true,
+    body: { npc_id: npcId, message, gift_item_id: giftItemId },
+  });
+}

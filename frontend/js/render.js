@@ -2,7 +2,7 @@
 import { TILE, VIEW_W, VIEW_H, TILE_INFO, inFarmArea } from "./world.js";
 import { player } from "./player.js";
 import { farm, facingInfo, HOTBAR } from "./farm.js";
-import { VILLAGE_NPCS } from "./npc.js";
+import { npcs, npcNear } from "./npc.js";
 
 export const camera = { x: 0, y: 0 };
 
@@ -116,10 +116,11 @@ function drawFacingHighlight(ctx, map) {
   ctx.strokeRect(col * TILE - camera.x + 1, row * TILE - camera.y + 1, TILE - 2, TILE - 2);
 }
 
-// 村庄静态 NPC 色块：阴影 + 身体 + 头 + 名牌（日程走动后续阶段实现）
+// 村庄 NPC 色块小人：阴影 + 身体 + 头 + 名牌；靠近时"按E对话"，可接任务头顶"!"
 function drawNPCs(ctx, map) {
   if (map.name !== "village") return;
-  for (const npc of VILLAGE_NPCS) {
+  const near = npcNear(player);
+  for (const npc of npcs) {
     const px = Math.round(npc.x - camera.x);
     const py = Math.round(npc.y - camera.y);
     if (px < -40 || px > VIEW_W + 40 || py < -40 || py > VIEW_H + 40) continue;
@@ -129,9 +130,11 @@ function drawNPCs(ctx, map) {
     ctx.ellipse(px, py + 8, 10, 4, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    // 双腿：走动时交替摆动
+    const swing = npc.moving ? Math.sin(npc.animT) * 3 : 0;
     ctx.fillStyle = "#4a3b8a";
-    ctx.fillRect(px - 7, py + 2, 5, 8);
-    ctx.fillRect(px + 2, py + 2, 5, 8);
+    ctx.fillRect(px - 7, py + 2, 5, 8 + swing);
+    ctx.fillRect(px + 2, py + 2, 5, 8 - swing);
 
     ctx.fillStyle = npc.color;
     ctx.fillRect(px - 8, py - 10, 16, 13);
@@ -141,14 +144,33 @@ function drawNPCs(ctx, map) {
     ctx.arc(px, py - 15, 7, 0, Math.PI * 2);
     ctx.fill();
 
-    // 名牌
+    // 名牌（抬高给"按E对话"提示留位）
     ctx.fillStyle = "rgba(20, 24, 32, 0.75)";
     const label = `${npc.name}·${npc.role}`;
-    ctx.fillRect(px - 34, py - 32, 68, 14);
+    ctx.fillRect(px - 34, py - 46, 68, 13);
     ctx.fillStyle = "#ffe9a8";
     ctx.font = "11px 'Microsoft YaHei', sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(label, px, py - 21);
+    ctx.fillText(label, px, py - 36);
+
+    // 玩家靠近：名字下方"按E对话"提示
+    if (near === npc) {
+      ctx.fillStyle = "rgba(20, 24, 32, 0.85)";
+      ctx.fillRect(px - 30, py - 32, 60, 13);
+      ctx.fillStyle = "#9ee37d";
+      ctx.fillText("按 E 对话", px, py - 22);
+    }
+
+    // 有可接任务：头顶金色"!"气泡
+    if (npc.isOffered) {
+      ctx.fillStyle = "#ffd23f";
+      ctx.beginPath();
+      ctx.arc(px + 12, py - 34, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#7a3c00";
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText("!", px + 12, py - 30);
+    }
     ctx.textAlign = "start";
   }
 }

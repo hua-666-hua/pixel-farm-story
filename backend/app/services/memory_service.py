@@ -69,3 +69,26 @@ def add_gift_record(user_id: int, npc_id: str, game_day: int,
 
 def has_gifted_today(user_id: int, npc_id: str, game_day: int) -> bool:
     return any(g.get("day") == game_day for g in load(user_id, npc_id).get("gifts", []))
+
+
+# ===== 好感里程碑（每 NPC 每档一次性）与升档提及标记（跨对话持久） =====
+def milestone_claimed(user_id: int, npc_id: str) -> list[int]:
+    return load(user_id, npc_id).get("milestones", [])
+
+
+def record_milestone(user_id: int, npc_id: str, threshold: int) -> None:
+    data = load(user_id, npc_id)
+    claimed = data.setdefault("milestones", [])
+    if threshold not in claimed:
+        claimed.append(threshold)
+        _write(user_id, npc_id, data)
+
+
+def announced_level(user_id: int, npc_id: str) -> int:
+    return load(user_id, npc_id).get("announced_level", 1)
+
+
+def record_announced_level(user_id: int, npc_id: str, level: int) -> None:
+    data = load(user_id, npc_id)
+    data["announced_level"] = level
+    _write(user_id, npc_id, data)

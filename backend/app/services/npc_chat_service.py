@@ -100,6 +100,11 @@ def _level_of(cfg: dict, points: int) -> dict:
     return {"level": level, "level_name": name}
 
 
+def cfg_npcs_name(cfg: dict, npc_id: str) -> str:
+    n = next((n for n in cfg["npcs"] if n["npc_id"] == npc_id), None)
+    return n["name"] if n else npc_id
+
+
 def _build_system_prompt(cfg: dict, npc: dict, save, memories: list) -> str:
     farm = _farm_summary(save)
     crops = "、".join(f"{k}×{v}" for k, v in farm["crop_counts"].items()) or "暂无"
@@ -108,6 +113,12 @@ def _build_system_prompt(cfg: dict, npc: dict, save, memories: list) -> str:
     seed_prices = "；".join(f"{c['name']}种子{c['seed_price']}金币" for c in cfg["crops"])
     sell_prices = "；".join(f"{c['name']}{c['sell_price']}金币" for c in cfg["crops"])
     points = save.favor.get(npc["npc_id"], 0)
+    states = {t["task_id"]: t["status"] for t in save.tasks}
+    offered = [t for t in cfg["tasks"] if states.get(t["task_id"], "offered") == "offered"]
+    task_lines = "\n".join(
+        f"- {t['task_id']}：{t['title']}（{cfg_npcs_name(cfg, t['npc_id'])}发布，"
+        f"要求交付 {t['item_id']} ×{t['count']}）"
+        for t in offered) or "（暂无可接任务）"
     prompt = (
         f"你是望丰村的村民「{npc['name']}」，身份是{npc['role']}。人物速写：{npc.get('persona', '')}\n"
         f"\n游戏当前状态（供你自然引用，不要罗列报数）：\n"
@@ -120,6 +131,8 @@ def _build_system_prompt(cfg: dict, npc: dict, save, memories: list) -> str:
         f"\n商店统一价格（谈论价格时必须与此一致，单位金币）：\n"
         f"- 种子售价：{seed_prices}\n"
         f"- 农产品收购价：{sell_prices}\n"
+        f"\n当前可接任务目录（玩家答应接下某个任务时，用 accept_task 工具，"
+        f"task_id 必须一字不差地使用目录中的 ID）：\n{task_lines}\n"
         f"\n要求：\n"
         f"1. 始终以 {npc['name']} 的身份、性格和口吻说话，口语化、简短，每次不超过三句话。\n"
         f"2. 只谈论望丰村的世界观和当前游戏状态；世界观问题用 search_village_lore 查证，查不到就说\"不太清楚\"。\n"
@@ -161,7 +174,9 @@ def _process_gift(db: Session, save, npc: dict, item_id: str, cfg: dict) -> tupl
     favor[npc["npc_id"]] = favor.get(npc["npc_id"], 0) + delta
     save.favor = favor
     memory_service.add_gift_record(save.user_id, npc["npc_id"], save.day, item_id, delta)
-    return delta, {"type": "gift", "item_id": item_id, "favor_delta": delta}
+    crop_name = next(c["name"] for c in cfg["crops"] if c["crop_id"] == item_id)
+    return delta, {"type": "gift", "item_id": item_id, "favor_delta": delta,
+                   "summary": f"赠送了{crop_name}×1，好感 +{delta}"}
 
 
 def _tool_log(round_i: int, name: str, args: dict, result) -> None:
@@ -198,9 +213,12 @@ def _execute_tool(db: Session, save, npc: dict, name: str, args: dict,
             result = {"success": False, "error": e.detail}
     elif name == "accept_task":
         try:
-            task_service.accept(db, save, args.get("task_id", ""))
-            actions.append({"type": "task_accepted",
-                            "task_id": args.get("task_id"), "status": "active"})
+            task_id = args.get("task_id", "")
+            task_service.accept(db, save, task_id)
+            title = next((t["title"] for t in cfg["tasks"] if t["task_id"] == task_id),
+                         task_id)
+            actions.append({"type": "task_accepted", "task_id": task_id,
+                            "status": "active", "summary": f"接取了任务：{title}"})
             result = {"success": True}
         except HTTPException as e:
             result = {"success": False, "error": e.detail}
@@ -228,6 +246,26 @@ def chat(db: Session, save, session: ChatSession, npc: dict,
         print(f"[NPC送礼] user={save.user_id} npc={npc['npc_id']} "
               f"item={gift_item_id} favor_delta={favor_delta}", flush=True)
 
+    # 好感里程碑：跨过阈值一次性发金币（送礼可当场触发；任务交付的奖励在下发时已发）
+    for m in task_service.grant_milestones(save, npc["npc_id"], cfg):
+        actions.append({"type": "milestone",
+                        "summary": f"好感达到 {m['threshold']}，获得 {m['gold']} 金币奖励"})
+    if gift_item_id:
+        db.commit()  # 送礼与里程碑是确定性副作用，先落库（与 LLM 是否降级无关）
+
+    # 升档标记：好感等级高于上次对话记录时，注入系统提示让 NPC 主动提及关系变化
+    cur_level = _level_of(cfg, save.favor.get(npc["npc_id"], 0))
+    level_up_note = ""
+    announced = memory_service.announced_level(save.user_id, npc["npc_id"])
+    if cur_level["level"] > announced:
+        old = next((l for l in cfg["favor_levels"] if l["level"] == announced), None)
+        level_up_note = (
+            f"\n（系统提示：你与玩家的好感度刚从「{old['name'] if old else '陌生'}」"
+            f"升到了「{cur_level['level_name']}」。请在这次对话里自然地表达你们更熟络了，"
+            "态度可以更亲近，比如话变多、更信任对方。）")
+        memory_service.record_announced_level(save.user_id, npc["npc_id"],
+                                              cur_level["level"])
+
     # M19 记忆注入
     memories = memory_service.valid_memories(save.user_id, npc["npc_id"])
     if memories:
@@ -235,7 +273,7 @@ def chat(db: Session, save, session: ChatSession, npc: dict,
               + "; ".join(f"[{m['category']}] {m['content'][:30]}" for m in memories),
               flush=True)
 
-    user_content = user_message
+    user_content = user_message + level_up_note
     if gift_item_id:
         crop_name = next(c["name"] for c in cfg["crops"] if c["crop_id"] == gift_item_id)
         user_content += (f"\n（系统提示：玩家刚刚送给你一个{crop_name}，礼物已由系统签收，"
@@ -310,6 +348,7 @@ def chat(db: Session, save, session: ChatSession, npc: dict,
     return {
         "reply": reply,
         "fallback": fallback,
+        "gold": save.gold,  # 里程碑金币已含在内，前端同步 HUD
         "favor": {"points": points, "delta": favor_delta,
                   **_level_of(cfg, points)},
         "actions": actions,

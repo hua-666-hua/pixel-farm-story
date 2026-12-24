@@ -1,7 +1,7 @@
 // ===== 入口：登录流程、时钟系统（夜晚停表）、rAF 主循环、睡觉/农田/经济面板接线 =====
 import { getToken, getSave, savePlayerPos, clearToken, gameSleep,
          getWorldConfig, shopBuy, shopSell, listTasks, acceptTask,
-         deliverTask, upgradeTool } from "./api.js";
+         deliverTask, upgradeTool, npcChat } from "./api.js";
 import { TILE, getMap, entryPos, HOUSE_DOOR } from "./world.js";
 import { player, setPos, update as updatePlayer } from "./player.js";
 import { updateCamera, draw } from "./render.js";
@@ -10,10 +10,10 @@ import { initUI, showLogin, showGame, updateHud, setPeriod, setDay,
          showSleepModal, isModalOpen, showDayTransition, toast,
          setGold, setSleepyHint, openPanel, closePanel, refreshPanel,
          renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal,
-         renderBackpackPanel } from "./ui.js";
+         renderBackpackPanel, renderChatPanel, renderGiftPanel } from "./ui.js";
 import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
          tryFarmAction, itemCount, updateHotbarFor } from "./farm.js";
-import { npcNear } from "./npc.js";
+import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs } from "./npc.js";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
 ctx.imageSmoothingEnabled = false; // 像素贴图阶段避免模糊
@@ -36,6 +36,7 @@ async function loadWorldConfig() {
     world.itemNames[c.crop_id] = c.name;
   }
   for (const n of world.cfg.npcs) world.npcNames[n.npc_id] = n.name;
+  initNpcs(world.cfg.npcs); // NPC 走动实体（日程/坐标来自配置）
 }
 
 // ===== 前端时钟：白天 40 秒 → 夜晚停表（不再自动过天，天数只在睡觉时+1，M21） =====
@@ -70,6 +71,7 @@ function loop(now) {
   if (!isModalOpen()) {
     updatePlayer(dt);
     updateClock(dt);
+    updateNpcs(dt, clock.period); // NPC 踱步/夜晚归所
   }
   const map = getMap(player.map);
   updateCamera(map);
@@ -112,9 +114,7 @@ function handleE(map) {
   }
   const npc = npcNear(player);
   if (npc) {
-    if (npc.panel === "shop") openShop();
-    else if (npc.panel === "tasks") openTaskPanel();
-    else if (npc.panel === "smith") openSmithPanel();
+    openChat(npc); // 所有 NPC 统一进入对话面板（面板内可跳转商店/任务/升级）
     return;
   }
   if (player.map === HOUSE_DOOR.map
@@ -204,6 +204,7 @@ function renderShop() {
 async function fetchTasks() {
   const resp = await listTasks();
   state.tasks = resp.tasks;
+  setOfferedNpcs(state.tasks); // 同步 NPC 头顶"!"标记
   return state.tasks;
 }
 
@@ -239,7 +240,12 @@ function taskCtx() {
         const npc = task ? world.npcNames[task.npc_id] || "村民" : "村民";
         const gold = task ? task.reward_gold : "";
         const favor = task ? task.reward_favor : "";
-        toast(`交付成功！获得 ${gold} 金币，${npc} 好感度 +${favor}`);
+        let msg = `交付成功！获得 ${gold} 金币，${npc} 好感度 +${favor}`;
+        if (resp.milestones && resp.milestones.length) {
+          const total = resp.milestones.reduce((s, m) => s + m.gold, 0);
+          msg += `；好感里程碑奖励 +${total} 金币`;
+        }
+        toast(msg);
         refreshPanel();
       } catch (e) {
         toast(e.message); // 如"交付物数量不足"
@@ -251,6 +257,98 @@ function taskCtx() {
 function taskTitle(taskId) {
   const t = state.tasks.find((t) => t.task_id === taskId);
   return t ? t.title : taskId;
+}
+
+// ===== 对话面板（NPC 智能体）：气泡历史/好感条/送礼/任务与商店入口 =====
+// 历史仅本次前端会话内（后端无会话查询接口）；好感与 actions 由 chat 响应驱动
+const chat = {
+  logs: {},     // npc_id -> [{role:'user'|'npc', text, actions}]
+  favor: {},    // npc_id -> {points, level, level_name}
+  npcId: null,
+  view: "chat", // chat | gift（送礼物品选择视图）
+  sending: false,
+};
+
+function chatNpc() {
+  return npcs.find((n) => n.npc_id === chat.npcId)
+    || { npc_id: chat.npcId, name: world.npcNames[chat.npcId] || chat.npcId,
+         role: "", color: "#9aa0a6", panel: null, extraLabel: null };
+}
+
+function openChat(npc) {
+  chat.npcId = npc.npc_id;
+  chat.view = "chat";
+  if (!chat.logs[npc.npc_id]) chat.logs[npc.npc_id] = [];
+  openPanel(`与 ${npc.name} 对话`, renderChatView);
+}
+
+function renderChatView() {
+  if (chat.view === "gift") {
+    const npc = chatNpc();
+    renderGiftPanel(npc, {
+      inventoryItems: farm.inventory,
+      itemName: (id) => world.itemNames[id] || id,
+      cropIdOf(itemId) {
+        const c = world.cfg.crops.find((c) => c.crop_id === itemId || c.seed_id === itemId);
+        return c ? c.crop_id : null;
+      },
+      sending: chat.sending,
+      onGift(itemId) {
+        const name = world.itemNames[itemId] || itemId;
+        sendChat(`（送给${npc.name}一份${name}）`, itemId);
+      },
+      onBack() { chat.view = "chat"; renderChatView(); },
+    });
+    return;
+  }
+  const npc = chatNpc();
+  renderChatPanel(npc, {
+    favor: chat.favor[chat.npcId] || null,
+    favorLevels: world.cfg ? world.cfg.favor_levels : [],
+    history: chat.logs[chat.npcId] || [],
+    sending: chat.sending,
+    extraLabel: npc.extraLabel,
+    onSend: (text) => sendChat(text),
+    onOpenGift() { chat.view = "gift"; renderChatView(); },
+    onOpenExtra() { openExtraPanel(npc); },
+  });
+}
+
+function openExtraPanel(npc) {
+  if (npc.panel === "shop") openShop();
+  else if (npc.panel === "tasks") openTaskPanel();
+  else if (npc.panel === "smith") openSmithPanel();
+}
+
+async function sendChat(text, giftItemId = null) {
+  if (!text || chat.sending || !chat.npcId) return;
+  const npcId = chat.npcId;
+  const log = chat.logs[npcId];
+  chat.sending = true;
+  log.push({ role: "user", text });
+  renderChatView();
+  try {
+    const resp = await npcChat(npcId, text, giftItemId);
+    log.push({ role: "npc", text: resp.reply, actions: resp.actions || [] });
+    chat.favor[npcId] = resp.favor;
+    if (typeof resp.gold === "number") {
+      state.gold = resp.gold;
+      setGold(resp.gold); // 里程碑金币到账即时刷新 HUD
+    }
+    if ((resp.actions || []).some((a) => a.type === "task_accepted")) {
+      try { await fetchTasks(); } catch { /* 任务状态下次打开面板再取 */ }
+    }
+    if (giftItemId) {
+      chat.view = "chat"; // 送完回到对话视图看回复
+      try { setInventory((await getSave()).inventory); updateHotbarFor(); } catch { /* 忽略 */ }
+    }
+  } catch (e) {
+    toast(e.message); // 如"今天已经送过礼物了（M8 每日限1次）"
+    log.push({ role: "npc", text: `（${e.message}）` });
+  } finally {
+    chat.sending = false;
+    renderChatView();
+  }
 }
 
 // J 键：只读任务日志
@@ -321,6 +419,7 @@ async function startGame(save) {
       toast(`世界配置加载失败: ${e.message}`); // 商店/任务/升级面板依赖它
     }
   }
+  try { await fetchTasks(); } catch { /* "!"标记下次打开面板时再取 */ }
   setPos(save.player_pos.x, save.player_pos.y, save.player_pos.map);
   updateHud(save);
   applySave(save);
@@ -376,4 +475,4 @@ initInput();
 tryResumeWithToken();
 
 // 调试/自测钩子（控制台可用：__dbg.player / __dbg.farm / __dbg.state）
-window.__dbg = { player, clock, farm, state, world };
+window.__dbg = { player, clock, farm, state, world, npcs };

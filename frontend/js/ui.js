@@ -258,7 +258,8 @@ export function renderTaskPanel(tasks, ctx) {
     if (t.status === "offered") {
       return rowHtml({
         title: `${t.title}（${npc}发布）`,
-        sub: `需求：${item} ×${t.count}　|　${reward}`,
+        sub: (t.description ? `${t.description}<br>` : "")
+          + `需求：${item} ×${t.count}　|　${reward}`,
         right: `<button class="panel-btn" data-accept="${t.task_id}">接取</button>`,
       });
     }
@@ -365,3 +366,101 @@ const SEED_COLORS = {
 const CROP_COLORS = {
   radish: "#e5484d", potato: "#c98a4b", tomato: "#d9453a", pumpkin: "#e88a2a",
 };
+
+// ===== 对话面板（NPC 智能体）：左侧头像/好感条 + 右侧气泡历史 + 底部输入 =====
+// ctx: { favor, favorLevels, history, sending, draft, extraLabel,
+//        onSend(text), onOpenGift, onOpenExtra }
+function escHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+export function renderChatPanel(npc, ctx) {
+  // 重绘时保留输入草稿与焦点（送礼/背包变动会触发面板刷新）
+  const prev = $("chat-input");
+  const draft = prev ? prev.value : (ctx.draft || "");
+  const wasFocused = !!(prev && document.activeElement === prev);
+
+  const favor = ctx.favor || { points: 0, level: 1, level_name: "陌生" };
+  const levels = [...ctx.favorLevels].sort((a, b) => a.threshold - b.threshold);
+  const cur = levels.find((l) => l.level === favor.level) || levels[0];
+  const next = levels.find((l) => l.threshold > cur.threshold) || null;
+  const pct = next
+    ? Math.min(100, Math.max(0, Math.round(
+        ((favor.points - cur.threshold) / (next.threshold - cur.threshold)) * 100)))
+    : 100;
+  const favorSub = next ? `${favor.points} / ${next.threshold}` : `${favor.points}（满）`;
+
+  const bubble = (m) => m.role === "user"
+    ? `<div class="chat-msg user"><div class="bubble">${escHtml(m.text)}</div></div>`
+    : `<div class="chat-msg npc"><div class="bubble">${escHtml(m.text)}</div>`
+      + (m.actions && m.actions.length
+        ? `<div class="bubble-actions">${m.actions
+            .map((a) => escHtml(a.summary || ""))
+            .filter(Boolean).join("<br>")}</div>`
+        : "")
+      + `</div>`;
+  const bubbles = ctx.history.map(bubble).join("")
+    || `<div class="chat-empty">还没说过话，打个招呼吧</div>`;
+
+  $("panel-body").innerHTML = `
+    <div class="chat-wrap">
+      <div class="chat-side">
+        <div class="chat-avatar" style="background:${npc.color}">${escHtml(npc.name[0])}</div>
+        <div class="chat-npc-name">${escHtml(npc.name)}</div>
+        <div class="chat-npc-role">${escHtml(npc.role)}</div>
+        <div class="chat-favor-name">好感等级：${escHtml(favor.level_name)}</div>
+        <div class="chat-bar"><div class="chat-bar-fill" style="width:${pct}%"></div></div>
+        <div class="chat-favor-num">好感 ${favorSub}</div>
+        <button id="chat-gift" class="panel-btn btn-secondary">送礼物</button>
+        ${ctx.extraLabel
+          ? `<button id="chat-extra" class="panel-btn btn-secondary">${escHtml(ctx.extraLabel)}</button>`
+          : ""}
+      </div>
+      <div class="chat-main">
+        <div class="chat-list" id="chat-list">${bubbles}</div>
+        <div class="chat-input-row">
+          <input id="chat-input" maxlength="200" placeholder="说点什么……（Enter 发送）"
+                 value="${escHtml(draft)}">
+          <button id="chat-send" class="panel-btn" ${ctx.sending ? "disabled" : ""}>发送</button>
+        </div>
+      </div>
+    </div>`;
+
+  const list = $("chat-list");
+  list.scrollTop = list.scrollHeight;
+  const input = $("chat-input");
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.isComposing) ctx.onSend(input.value.trim());
+    if (e.key === "Escape") input.blur(); // 失焦后 Esc 关面板生效
+  });
+  $("chat-send").addEventListener("click", () => ctx.onSend(input.value.trim()));
+  $("chat-gift").addEventListener("click", ctx.onOpenGift);
+  if (ctx.extraLabel) $("chat-extra").addEventListener("click", ctx.onOpenExtra);
+  if (wasFocused) {
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+}
+
+// 送礼视图：只列背包中的作物类（农产品），每次赠送 1 个
+// ctx: { inventoryItems, itemName, cropIdOf, sending, onGift(itemId), onBack }
+export function renderGiftPanel(npc, ctx) {
+  const items = ctx.inventoryItems.filter(
+    (it) => ctx.cropIdOf(it.item_id) === it.item_id && it.count > 0);
+  const rows = items.length
+    ? items.map((it) => rowHtml({
+      title: `${ctx.itemName(it.item_id)} ×${it.count}`,
+      sub: `送给 ${npc.name}，每位 NPC 每天限收 1 份（M8）`,
+      swatch: CROP_COLORS[ctx.cropIdOf(it.item_id)] || "#999",
+      right: `<button class="panel-btn" data-gift="${it.item_id}" ${ctx.sending ? "disabled" : ""}>赠送</button>`,
+    })).join("")
+    : `<div class="panel-empty">背包里没有农产品<br>收些作物再来送吧</div>`;
+  $("panel-body").innerHTML = `<div class="panel-list">${rows}</div>`
+    + `<div class="panel-note"><button id="gift-back" class="panel-btn btn-secondary">返回对话</button></div>`;
+  $("panel-body").querySelectorAll("[data-gift]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onGift(btn.dataset.gift));
+  });
+  $("gift-back").addEventListener("click", ctx.onBack);
+}

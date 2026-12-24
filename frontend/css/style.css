@@ -326,6 +326,102 @@ button {
 
 .panel-col .panel-note { margin-top: 0; margin-bottom: 6px; }
 
+/* ===== 对话面板（NPC 智能体） ===== */
+#panel-modal:has(.chat-wrap) .panel-box { width: 720px; }
+
+.chat-wrap { display: flex; gap: 16px; height: 400px; }
+
+.chat-side {
+  width: 150px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+}
+
+.chat-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  color: rgba(0, 0, 0, 0.6);
+  font-size: 24px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chat-npc-name { font-size: 16px; font-weight: bold; color: #f0f3f8; }
+.chat-npc-role { font-size: 12px; color: #8a94a6; }
+.chat-favor-name { font-size: 12px; color: #ffd97a; margin-top: 6px; }
+
+.chat-bar {
+  width: 120px;
+  height: 8px;
+  background: #3d4757;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.chat-bar-fill { height: 100%; background: #e5484d; transition: width 0.3s ease; }
+.chat-favor-num { font-size: 11px; color: #8a94a6; }
+.chat-side .panel-btn { width: 120px; margin-top: 8px; }
+
+.chat-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+.chat-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+.chat-empty { color: #8a94a6; font-size: 13px; text-align: center; padding: 30px 0; }
+
+.chat-msg { display: flex; flex-direction: column; max-width: 82%; }
+.chat-msg.user { align-self: flex-end; align-items: flex-end; }
+.chat-msg.npc { align-self: flex-start; align-items: flex-start; }
+
+.chat-msg .bubble {
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.chat-msg.user .bubble { background: #3b6fd9; color: #fff; border-bottom-right-radius: 2px; }
+.chat-msg.npc .bubble { background: #3d4757; color: #eef1f6; border-bottom-left-radius: 2px; }
+
+.bubble-actions {
+  font-size: 11px;
+  color: #8fd694;
+  margin-top: 3px;
+  padding: 0 4px;
+  line-height: 1.5;
+}
+
+.chat-input-row { display: flex; gap: 8px; margin-top: 10px; }
+
+.chat-input-row input {
+  flex: 1;
+  background: #1f2530;
+  border: 1px solid #3d4757;
+  border-radius: 6px;
+  color: #eef1f6;
+  padding: 8px 10px;
+  font-size: 13px;
+  outline: none;
+}
+
+.chat-input-row input:focus { border-color: #f2c14e; }
+
 /* ===== 过天黑屏渐变 ===== */
 #fade {
   position: absolute;

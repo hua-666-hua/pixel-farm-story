@@ -100,6 +100,7 @@ def plant(db: Session, save, x: int, y: int, seed_id: str) -> dict:
     tile["watered"] = False
     tile["mature"] = False
     tile["planted_day"] = save.day
+    tile["idle_days"] = 0  # 播种当天清零未播种计数
     _commit(db, save, maps)
     return {"tiles": [tile], "inventory": save.inventory}
 
@@ -173,6 +174,15 @@ def sleep(db: Session, save, elapsed_seconds: int, faint: bool = False) -> dict:
     for map_tiles in maps.values():
         for tile in map_tiles.get("tiles", []):
             if "crop" not in tile:
+                # 耕地退化：已开垦无作物，连续 3 天未播种 → 回 locked 需重新开垦
+                # （浇水不影响退化；locked 地块不累计）
+                if tile.get("state") == "tilled":
+                    idle = tile.get("idle_days", 0) + 1
+                    if idle >= 3:
+                        tile["state"] = "locked"
+                        tile.pop("idle_days", None)
+                    else:
+                        tile["idle_days"] = idle
                 continue
             grew = tile.get("watered") and not tile.get("mature")  # D3：未浇水当天不生长
             tile["watered"] = False  # 重置浇水标记

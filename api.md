@@ -118,7 +118,7 @@
 }
 ```
 
-> `tiles` 采用稀疏存储：仅记录状态与默认值不同的地块，未出现的瓦片一律视为 `locked`（未开垦荒地）。瓦片对象示例：`{"x": 3, "y": 4, "state": "tilled", "crop": "radish", "stage": 1, "watered": true, "mature": false, "planted_day": 3}`。
+> `tiles` 采用稀疏存储：仅记录状态与默认值不同的地块，未出现的瓦片一律视为 `locked`（未开垦荒地）。瓦片对象示例：`{"x": 3, "y": 4, "state": "tilled", "crop": "radish", "stage": 1, "watered": true, "mature": false, "planted_day": 3}`。可选字段 `idle_days`：已开垦无作物的地块未播种累计天数（缺省 0，旧存档兼容），睡觉结算 +1，达到 3 退回 `locked` 并清除；播种清零、有作物不累计。
 
 ### 2.2 写入存档
 
@@ -301,7 +301,7 @@
 |------|------|
 | 方法 | `POST` |
 | 路径 | `/api/game/sleep` |
-| 功能 | 睡觉过日：天数 +1 → 结算作物生长（仅 `watered=true` 且未成熟的地块 `stage`+1，达到 `grow_days` 标记 `mature`，spec D3）→ 重置所有 `watered` 标记 → `period=day` → 强制存档（D1） |
+| 功能 | 睡觉过日：天数 +1 → 结算作物生长（仅 `watered=true` 且未成熟的地块 `stage`+1，达到 `grow_days` 标记 `mature`，spec D3）→ 重置所有 `watered` 标记 → 耕地退化结算（`tilled` 且无作物的地块 `idle_days`+1，达到 3 退回 `locked` 并清除该字段；播种时清零、有作物不累计、浇水不影响，spec M23）→ `period=day` → 强制存档（D1） |
 | 请求参数 | `{"elapsed_seconds": 55}`（客户端时钟上报：当前天已进行的秒数）；可选 `"faint": true`（晕倒入睡，M22：仅 `period=night` 允许，跳过"时间尚早"校验，扣 `faint_penalty_gold`（默认 20）金币、不足扣到 0；响应额外返回 `faint`/`penalty_gold`/`gold` 字段） |
 | 返回示例 | 见下 |
 | 错误码 | `401`；`409` 时间尚早（`elapsed_seconds < day_duration - 5`，即白天末段前不可睡）/ 刚睡过（现实 5 秒内不可连续睡觉） |

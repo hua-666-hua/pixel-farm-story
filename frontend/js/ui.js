@@ -186,11 +186,12 @@ export function hideFaintOverlay() {
   setTimeout(() => { fade.hidden = true; }, 650);
 }
 
-// 出生淡入（0.5s 揭开黑屏）：登录/睡觉醒来/晕倒醒来传送到出生点时避免观感生硬
-export function spawnFadeIn() {
+// 出生/切图淡入：黑屏揭开避免传送观感生硬（seconds 可调，默认 0.5s）
+export function spawnFadeIn(seconds = 0.5) {
   const fade = $("fade");
   $("fade-text").textContent = "";
   fade.classList.add("spawn-fade");
+  fade.style.transitionDuration = `${seconds}s`;
   fade.hidden = false;
   fade.classList.add("show"); // 先全黑
   setTimeout(() => {
@@ -198,7 +199,8 @@ export function spawnFadeIn() {
     setTimeout(() => {
       fade.hidden = true;
       fade.classList.remove("spawn-fade");
-    }, 500);
+      fade.style.transitionDuration = "";
+    }, seconds * 1000);
   }, 60);
 }
 

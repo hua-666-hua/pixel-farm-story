@@ -81,6 +81,7 @@ function loop(now) {
 
   if (!isModalOpen()) {
     updatePlayer(dt);
+    checkAutoMapSwitch(getMap(player.map)); // 走进出口格自动过图（含防抖）
     updateClock(dt);
     updateNpcs(dt, clock.period); // NPC 踱步/夜晚归所
   }
@@ -113,17 +114,10 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-// E 键优先级：路牌切图 > NPC 面板 > 农舍睡觉 > 农田动作
+// E 键优先级：NPC 面板 > 农舍睡觉 > 农田动作
+// （地图切换改为走进出口格自动触发，不再按 E）
 function handleE(map) {
   if (isModalOpen()) return; // 面板打开期间禁用对话交互键（防连按重入）
-  for (const sign of map.signs) {
-    const sx = sign.col * TILE + TILE / 2;
-    const sy = sign.row * TILE + TILE / 2;
-    if (Math.hypot(player.x - sx, player.y - sy) <= 48) {
-      switchMap(sign.to, sign.entry);
-      return;
-    }
-  }
   const npc = npcNear(player);
   if (npc) {
     openChat(npc); // 所有 NPC 统一进入对话面板（面板内可跳转商店/任务/升级）
@@ -135,6 +129,32 @@ function handleE(map) {
     return;
   }
   tryFarmAction();
+}
+
+// ===== 地图自动切换：玩家靠近出口格（路牌，1.5 格半径）自动切到对图入口格 =====
+// 防抖：切换后处于"未武装"状态，必须先离开触发半径再进入才允许再次触发，
+// 防止站在边界上原地来回弹跳（路牌格实心，玩家实际站在相邻格触发）
+const SWITCH_RADIUS = 48;
+let switchArmed = true;
+
+function checkAutoMapSwitch(map) {
+  let target = null;
+  for (const sign of map.signs) {
+    const sx = sign.col * TILE + TILE / 2;
+    const sy = sign.row * TILE + TILE / 2;
+    if (Math.hypot(player.x - sx, player.y - sy) <= SWITCH_RADIUS) {
+      target = sign;
+      break;
+    }
+  }
+  if (!target) {
+    switchArmed = true; // 离开触发区 → 重新武装
+    return;
+  }
+  if (!switchArmed) return; // 刚切换过：等待玩家离开触发区
+  switchArmed = false;
+  switchMap(target.to, target.entry);
+  spawnFadeIn(0.3); // 切换瞬间 0.3s 淡入防生硬
 }
 
 async function switchMap(toMap, entry) {

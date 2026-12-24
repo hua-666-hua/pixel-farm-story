@@ -148,6 +148,13 @@ function drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow) {
           ctx.fillStyle = "rgba(30, 45, 90, 0.22)";
           ctx.fillRect(px, py + 4, TILE, 24);
         }
+        // 耕地退化预警：idle_days ≥ 2 叠加枯草点缀（"再不放着就荒了"）
+        if (!t.crop && (t.idle_days || 0) >= 2) {
+          drawEntry(ctx, ASSET_MAP.props.tuft, px + 5, py + 8, 10, 8);
+          drawEntry(ctx, ASSET_MAP.props.tuft, px + 16, py + 12, 10, 8);
+          ctx.fillStyle = "rgba(186, 156, 78, 0.32)"; // 枯黄罩色 → 枯草观感
+          ctx.fillRect(px + 4, py + 6, 24, 16);
+        }
       }
       if (t.crop && !t.mature) drawCrop(ctx, t, px, py, 0);
       if (t.mature) {

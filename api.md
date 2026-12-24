@@ -1,0 +1,451 @@
+# 接口文档（api.md）
+
+> 依据 spec.md 定稿编写。后端 FastAPI，前端原生 JS 调用。本文档为前后端接口唯一契约，接口调整需先改本文档。
+
+---
+
+## 0. 统一约定
+
+- **Base URL**：`http://localhost:8000`（开发环境，可配）。
+- **路径**：业务接口均以 `/api` 开头。
+- **认证**：除"公共数据"外均需 JWT；请求头 `Authorization: Bearer <token>`。
+- **数据格式**：请求与响应均为 JSON。
+- **金币**：整数，禁止浮点。
+- **错误结构**：统一 `{"detail": "错误原因中文描述"}`。
+- **错误码语义**：
+  - `401` 未登录 / token 无效或过期
+  - `404` 资源不存在（物品、NPC、任务等）
+  - `409` 业务冲突（金币不足、库存不足、任务已满、用户名重复等）【新增约定，待确认】
+  - `422` 参数非法（缺字段、类型错误、不满足 M17 规则等）
+  - `500` 服务器内部错误
+- **数据所有权**（决定 PUT /api/save 的覆盖范围）：
+  - **客户端字段**：玩家位置、引导完成标记——客户端可写，PUT 时覆盖。
+  - **服务端字段**：金币、背包、好感度、任务、工具等级、农场地块、天数时段——只能通过服务端动作接口变更；PUT 请求中如携带，服务端忽略并以服务端状态为准。
+- **前端动作调用方式（已确认）**：农场动作/商店/任务/升级等接口采用**乐观更新**——前端先本地修改状态并渲染，接口失败时回滚本地状态并提示错误。
+
+### 通用 ID 约定
+
+| 类别 | 取值 |
+|------|------|
+| NPC id | `pi_ye` / `lao_liu` / `ke_lin` / `ai_yi` |
+| 作物/物品 id | 种子：`radish_seed` / `potato_seed` / `tomato_seed` / `pumpkin_seed`；农产品：`radish` / `potato` / `tomato` / `pumpkin` |
+| 工具 id | `hoe`（锄头）/ `can`（水壶）；等级 1=初始（1×1），2=升级（3×3） |
+| 地图 id | `farm` / `village` |
+| 地块状态 | `grass`（荒地）/ `tilled`（耕地）；已播种地块另含 `crop`、`stage`、`watered`、`mature` 字段 |
+| 时段 | `day` / `night` |
+
+---
+
+## 1. 认证接口（3 个）
+
+### 1.1 注册
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `POST` |
+| 路径 | `/api/auth/register` |
+| 功能 | 创建账号，校验 M17 规则，密码 BCrypt 摘要存储，成功即自动登录返回 JWT |
+| 请求参数 | `{"username": "farmer01", "password": "123456"}` |
+| 返回示例 | 见下 |
+| 错误码 | `422` 用户名<2字符或密码<6位；`409` 用户名已存在 |
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIs...",
+  "user": {"id": 1, "username": "farmer01"}
+}
+```
+
+### 1.2 登录
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `POST` |
+| 路径 | `/api/auth/login` |
+| 功能 | 校验凭证（BCrypt 比对），签发 JWT |
+| 请求参数 | `{"username": "farmer01", "password": "123456"}` |
+| 返回示例 | 同 1.1 |
+| 错误码 | `401` 用户名或密码错误；`422` 参数非法 |
+
+### 1.3 当前用户
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `GET` |
+| 路径 | `/api/auth/me` |
+| 功能 | 校验 token 有效性，返回当前用户（用于启动时恢复会话） |
+| 请求参数 | 无（Header 携带 JWT） |
+| 返回示例 | 见下 |
+| 错误码 | `401` 未登录 |
+
+```json
+{"id": 1, "username": "farmer01"}
+```
+
+---
+
+## 2. 存档接口（3 个）
+
+### 2.1 读取存档
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `GET` |
+| 路径 | `/api/save` |
+| 功能 | 读取当前用户完整存档；无存档时返回初始状态（金币 50、第 1 天白天、空背包、好感度全 0、工具等级 1） |
+| 请求参数 | 无 |
+| 返回示例 | 见下 |
+| 错误码 | `401` |
+
+```json
+{
+  "day": 1,
+  "period": "day",
+  "gold": 50,
+  "tool_levels": {"hoe": 1, "can": 1},
+  "tutorial_done": false,
+  "player_pos": {"map": "farm", "x": 200, "y": 150},
+  "inventory": [],
+  "favor": {"pi_ye": 0, "lao_liu": 0, "ke_lin": 0, "ai_yi": 0},
+  "tasks": [],
+  "maps": {
+    "farm": {"tiles": []},
+    "village": {"tiles": []}
+  }
+}
+```
+
+> `tiles` 采用稀疏存储：仅记录状态非默认（非荒地/有作物）的地块，减少传输量。瓦片对象示例：`{"x": 3, "y": 4, "state": "tilled", "crop": "radish", "stage": 1, "watered": true, "mature": false}`。
+
+### 2.2 写入存档
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `PUT` |
+| 路径 | `/api/save` |
+| 功能 | 幂等覆盖式写入，一人一份，支持防抖高频调用（D1）。仅覆盖**客户端字段**（`player_pos`、`tutorial_done`）；请求中携带的服务端字段一律忽略 |
+| 请求参数 | `{"player_pos": {"map": "farm", "x": 210, "y": 160}, "tutorial_done": true}` |
+| 返回示例 | `{"saved": true, "saved_at": "2026-12-24T10:00:00"}` |
+| 错误码 | `401`；`422` 字段类型非法 |
+
+### 2.3 世界配置（公共数据）
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `GET` |
+| 路径 | `/api/world/config` |
+| 功能 | 返回作物表、商店价格、4 个 NPC 配置与日程、工具升级价格等公共数据；**无需登录** |
+| 请求参数 | 无 |
+| 返回示例 | 见下 |
+| 错误码 | 无 |
+
+```json
+{
+  "crops": [
+    {"crop_id": "radish", "name": "萝卜", "seed_id": "radish_seed", "seed_price": 10, "sell_price": 25, "grow_days": 2},
+    {"crop_id": "potato", "name": "土豆", "seed_id": "potato_seed", "seed_price": 20, "sell_price": 45, "grow_days": 3},
+    {"crop_id": "tomato", "name": "番茄", "seed_id": "tomato_seed", "seed_price": 30, "sell_price": 70, "grow_days": 4},
+    {"crop_id": "pumpkin", "name": "南瓜", "seed_id": "pumpkin_seed", "seed_price": 50, "sell_price": 120, "grow_days": 6}
+  ],
+  "time": {"day_seconds": 60, "day_duration": 40, "night_duration": 20},
+  "favor_levels": [
+    {"level": 1, "name": "陌生", "threshold": 0},
+    {"level": 2, "name": "相识", "threshold": 20},
+    {"level": 3, "name": "朋友", "threshold": 50},
+    {"level": 4, "name": "挚友", "threshold": 100}
+  ],
+  "gift": {"normal_bonus": 3, "preferred_bonus": 8, "daily_limit": 1},
+  "tool_upgrade": {
+    "hoe": {"price": 300, "effect": "开垦范围 1×1 → 3×3"},
+    "can": {"price": 300, "effect": "浇灌范围 1×1 → 3×3"}
+  },
+  "npcs": [
+    {
+      "npc_id": "pi_ye", "name": "皮爷", "role": "杂货店老板",
+      "schedule": [{"period": "day", "map": "village", "x": 480, "y": 320}, {"period": "night", "map": "village", "x": 640, "y": 448}],
+      "preferred_gifts": ["tomato"]
+    },
+    {"npc_id": "lao_liu", "name": "老刘", "role": "村长", "schedule": [], "preferred_gifts": ["potato"]},
+    {"npc_id": "ke_lin", "name": "克林", "role": "铁匠", "schedule": [], "preferred_gifts": ["pumpkin"]},
+    {"npc_id": "ai_yi", "name": "艾姨", "role": "园丁奶奶", "schedule": [], "preferred_gifts": ["radish"]}
+  ]
+}
+```
+
+> `schedule` 为时段→位置映射（草案坐标仅示意，开发时按地图数据填充）；`preferred_gifts` 为 M8 约定的偏好物品表（AI 起草，确认后生效）。
+
+---
+
+## 3. 游戏功能接口（12 个）
+
+### 3.1 商店买入
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `POST` |
+| 路径 | `/api/shop/buy` |
+| 功能 | 校验金币充足 → 扣金币、加种子，更新存档并返回最新状态 |
+| 请求参数 | `{"item_id": "radish_seed", "count": 3}` |
+| 返回示例 | 见下 |
+| 错误码 | `401`；`404` 物品不存在；`409` 金币不足 / 非可购买物品；`422` count 非法（≤0 或超堆叠上限 99） |
+
+```json
+{
+  "gold": 20,
+  "inventory": [{"item_id": "radish_seed", "count": 3}]
+}
+```
+
+### 3.2 商店卖出
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `POST` |
+| 路径 | `/api/shop/sell` |
+| 功能 | 校验库存充足 → 扣物品、加金币 |
+| 请求参数 | `{"item_id": "radish", "count": 2}` |
+| 返回示例 | 同 3.1 结构 |
+| 错误码 | `401`；`404` 物品不存在；`409` 库存不足 / 非可出售物品；`422` |
+
+### 3.3 农场动作——锄地 【已确认】
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `POST` |
+| 路径 | `/api/farm/hoe` |
+| 功能 | 校验地块为荒地 → 变为耕地；锄头等级 2 时以目标为中心作用 3×3 |
+| 请求参数 | `{"map": "farm", "x": 3, "y": 4}` |
+| 返回示例 | `{"tiles": [{"x": 3, "y": 4, "state": "tilled"}], "tool_levels": {"hoe": 1, "can": 1}}` |
+| 错误码 | `401`；`409` 地块不可开垦（已是耕地/有作物/越界/非农田区域）；`422` |
+
+### 3.4 农场动作——播种 【已确认】
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `POST` |
+| 路径 | `/api/farm/plant` |
+| 功能 | 校验地块为空耕地且背包有该种子 → 扣 1 包种子，写入作物与阶段 0 |
+| 请求参数 | `{"map": "farm", "x": 3, "y": 4, "seed_id": "radish_seed"}` |
+| 返回示例 | `{"tiles": [{"x": 3, "y": 4, "state": "tilled", "crop": "radish", "stage": 0, "watered": false, "mature": false}], "inventory": [{"item_id": "radish_seed", "count": 4}]}` |
+| 错误码 | `401`；`404` 种子不存在；`409` 地块不可播种 / 种子不足；`422` |
+
+### 3.5 农场动作——浇水 【已确认】
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `POST` |
+| 路径 | `/api/farm/water` |
+| 功能 | 校验地块已播种且当日未浇水 → 标记 `watered`；水壶等级 2 时作用 3×3 |
+| 请求参数 | `{"map": "farm", "x": 3, "y": 4}` |
+| 返回示例 | `{"tiles": [{"x": 3, "y": 4, "state": "tilled", "crop": "radish", "stage": 0, "watered": true, "mature": false}]}` |
+| 错误码 | `401`；`409` 地块不可浇水（无作物/已浇水）；`422` |
+
+### 3.6 农场动作——收获 【已确认】
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `POST` |
+| 路径 | `/api/farm/harvest` |
+| 功能 | 校验作物成熟 → 移除作物，背包加 1 个农产品（M2），地块回到耕地 |
+| 请求参数 | `{"map": "farm", "x": 3, "y": 4}` |
+| 返回示例 | `{"tiles": [{"x": 3, "y": 4, "state": "tilled"}], "inventory": [{"item_id": "radish", "count": 1}]}` |
+| 错误码 | `401`；`409` 作物未成熟 / 无作物；`422` |
+
+### 3.7 睡觉过日 【已确认】
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `POST` |
+| 路径 | `/api/game/sleep` |
+| 功能 | 日期 +1 → 结算作物生长（仅 `watered=true` 的地块 `stage`+1，达到 `grow_days` 标记 `mature`，spec D3）→ 清空浇水标记 → 重置 NPC 日程 → 强制存档（D1） |
+| 请求参数 | 无 |
+| 返回示例 | 见下 |
+| 错误码 | `401` |
+
+```json
+{
+  "day": 2,
+  "period": "day",
+  "maps": {"farm": {"tiles": [{"x": 3, "y": 4, "state": "tilled", "crop": "radish", "stage": 1, "watered": false, "mature": false}]}}
+}
+```
+
+### 3.8 任务列表
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `GET` |
+| 路径 | `/api/tasks` |
+| 功能 | 返回当前用户全部任务（进行中 + 已完成） |
+| 请求参数 | 无 |
+| 返回示例 | 见下 |
+| 错误码 | `401` |
+
+```json
+{
+  "tasks": [
+    {"task_id": "t_1a2b", "title": "新手收成", "npc_id": "lao_liu", "item_id": "radish", "count": 5,
+     "reward_gold": 60, "reward_favor": 10, "status": "active", "created_day": 3}
+  ]
+}
+```
+
+### 3.9 接取任务
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `POST` |
+| 路径 | `/api/tasks/{task_id}/accept` |
+| 功能 | 将任务标记为进行中（任务由 NPC 对话产生，状态 `offered` → `active`） |
+| 请求参数 | 无（task_id 在路径中） |
+| 返回示例 | `{"task_id": "t_1a2b", "status": "active"}` |
+| 错误码 | `401`；`404` 任务不存在；`409` 进行中任务已满 3 个（M10）/ 已接取；`422` |
+
+### 3.10 交付任务
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `POST` |
+| 路径 | `/api/tasks/{task_id}/deliver` |
+| 功能 | 校验背包物品数量 → 扣物品 → 发放金币与好感度奖励 → 标记完成 |
+| 请求参数 | 无 |
+| 返回示例 | 见下 |
+| 错误码 | `401`；`404` 任务不存在；`409` 物品不足 / 任务未接取 / 已完成；`422` |
+
+```json
+{
+  "gold": 120,
+  "favor": {"pi_ye": 0, "lao_liu": 10, "ke_lin": 0, "ai_yi": 0},
+  "inventory": [],
+  "task": {"task_id": "t_1a2b", "status": "completed"}
+}
+```
+
+### 3.11 工具升级
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `POST` |
+| 路径 | `/api/tools/upgrade` |
+| 功能 | 校验金币 ≥300 且未升级（M6）→ 扣金币，工具等级 1→2 |
+| 请求参数 | `{"tool_id": "hoe"}` |
+| 返回示例 | `{"gold": 20, "tool_levels": {"hoe": 2, "can": 1}}` |
+| 错误码 | `401`；`404` 工具不存在；`409` 金币不足 / 已升级；`422` |
+
+### 3.12 好感度查询
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `GET` |
+| 路径 | `/api/favor` |
+| 功能 | 返回 4 位 NPC 的好感度数值与等级 |
+| 请求参数 | 无 |
+| 返回示例 | 见下 |
+| 错误码 | `401` |
+
+```json
+{
+  "favor": {
+    "pi_ye": {"points": 25, "level": 2, "level_name": "相识"},
+    "lao_liu": {"points": 0, "level": 1, "level_name": "陌生"},
+    "ke_lin": {"points": 0, "level": 1, "level_name": "陌生"},
+    "ai_yi": {"points": 0, "level": 1, "level_name": "陌生"}
+  }
+}
+```
+
+---
+
+## 4. NPC 智能体接口（1 个）
+
+### 4.1 NPC 对话
+
+| 项目 | 内容 |
+|------|------|
+| 方法 | `POST` |
+| 路径 | `/api/npc/chat` |
+| 功能 | 智能体对话主入口：组装人设 + 世界观 RAG 检索片段 + 游戏状态 + 会话历史 → 调用 LLM → 执行工具调用 → 返回回复与副作用 |
+| 请求参数 | 见下 |
+| 返回示例 | 见下 |
+| 错误码 | `401`；`404` npc_id 不存在；`409` 赠送物品不在背包 / 今日已送过（M8）；`422` message 为空；`500` LLM 不可用且无兜底 |
+
+**请求参数：**
+
+```json
+{
+  "npc_id": "ai_yi",
+  "message": "奶奶，我的萝卜什么时候能收呀？",
+  "gift_item_id": null
+}
+```
+
+> `gift_item_id` 可选：赠送礼物时不走自由文本，由前端显式传入。后端**确定性执行**送礼（扣物品、按偏好表加分、写入 NPC 记忆），再把"刚收到了礼物"作为上下文交给 LLM 生成回应——好感度数值不依赖 LLM 输出，防止模型幻觉改数值。
+
+**返回示例（普通对话 + NPC 自主调用了查询农场工具）：**
+
+```json
+{
+  "reply": "哎哟，你那块萝卜浇过水了，明天就能收啦，到时候给奶奶留两根。",
+  "fallback": false,
+  "favor": {"points": 12, "delta": 0, "level": 1, "level_name": "陌生"},
+  "actions": [
+    {"type": "query_farm", "summary": "农田有 3 块萝卜，2 块已浇水，最快明天成熟"}
+  ]
+}
+```
+
+**返回示例（送礼）：**
+
+```json
+{
+  "reply": "哎呀，萝卜！奶奶最爱这个了，谢谢你呀。",
+  "fallback": false,
+  "favor": {"points": 15, "delta": 3, "level": 1, "level_name": "陌生"},
+  "actions": [
+    {"type": "gift", "item_id": "radish", "favor_delta": 3}
+  ]
+}
+```
+
+**返回示例（对话中达成任务，NPC 调用接受任务工具）：**
+
+```json
+{
+  "reply": "村里正缺一批土豆，你要是能弄来 3 个，我给你记一功。",
+  "fallback": false,
+  "favor": {"points": 30, "delta": 0, "level": 2, "level_name": "相识"},
+  "actions": [
+    {"type": "task_offered", "task": {"task_id": "t_9c3d", "title": "土豆囤货", "npc_id": "lao_liu", "item_id": "potato", "count": 3, "reward_gold": 50, "reward_favor": 8}}
+  ]
+}
+```
+
+**服务端行为约定：**
+
+| 事项 | 约定 |
+|------|------|
+| 会话隔离 | 每个（用户, NPC）组合独立会话，保留最近 6 轮（12 条消息，M12），存 MySQL |
+| 长期记忆 | 礼物记录、任务回忆按（用户, NPC）持久化；Lv4 时注入过往收礼与任务摘要（M19） |
+| 世界观检索 | 对用户消息做向量检索（本地向量库，D7），取相关片段注入提示词；检索不到不编造 |
+| 游戏状态注入 | 日期、时段、好感度等级、农场概况（M11：农场+金币，背包仅汇总） |
+| 兜底（M13） | LLM 失败/超时返回 `fallback: true`，`reply` 为该 NPC 固定台词，无任何状态副作用 |
+| 任务上限 | NPC 经工具发布任务时校验进行中任务 <3（M10），超出则工具返回失败，NPC 改口 |
+
+---
+
+## 5. 接口总数
+
+| 分组 | 数量 | 接口 |
+|------|------|------|
+| 1. 认证 | 3 | register / login / me |
+| 2. 存档 | 3 | GET save / PUT save / world config |
+| 3. 游戏功能 | 12 | 商店×2、农场×4、睡觉×1、任务×3、工具升级×1、好感度×1 |
+| 4. NPC 智能体 | 1 | chat |
+| **合计** | **19** | |
+
+## 6. 补充说明（已于 2026-12-24 全部确认）
+
+1. **农场动作 4 个接口（3.3~3.6）+ 睡觉过日（3.7）**：你的清单未覆盖，但按 project_rules"业务规则与数据校验全部在后端"，锄地/播种/浇水/收获/日期推进必须由服务端校验与结算，否则客户端 PUT 存档可伪造"成熟作物"。故新增这 5 个接口，存档中的瓦片与天数转为服务端字段。
+2. **错误码 409**：你约定了 401/404/422，但"金币不足、任务已满、用户名重复"等业务冲突需要独立语义，故新增 409。
+3. **送礼通道**：送礼不走自由文本，而是 chat 请求的可选字段 `gift_item_id`，好感度由后端确定性计算，LLM 只负责生成回应。
+4. **任务流**：NPC 对话产生任务（`offered`）→ 玩家在任务列表接取（3.9，`active`）→ 交付（3.10，`completed`）。

@@ -8,12 +8,26 @@ const META = {
   lao_liu:{ color: "#8f6fd8", panel: "tasks", extraLabel: "任务委托" },
   ke_lin: { color: "#d96a4a", panel: "smith", extraLabel: "工具升级" },
   ai_yi:  { color: "#e07bb0", panel: null,    extraLabel: null },
+  lily:     { color: "#f5a8c8", panel: null, extraLabel: null }, // 花匠少女（粉金）
+  shen_qing:{ color: "#4aa8d8", panel: null, extraLabel: null }, // 垂钓青年（青蓝）
 };
 
 const NPC_SPEED = 80; // 约为玩家（160）的一半
 
 export const npcs = [];
 const offeredNpcIds = new Set(); // 有可接任务（offered）的 NPC → 头顶"!"
+
+// 各 NPC 好感值（登录/对话/过天时同步），挚友（≥100）头顶显示爱心气泡
+export const npcFavor = {};
+
+export function setNpcFavor(favorMap) {
+  for (const k of Object.keys(npcFavor)) delete npcFavor[k];
+  Object.assign(npcFavor, favorMap || {});
+}
+
+export function setNpcFavorOne(npcId, points) {
+  npcFavor[npcId] = points;
+}
 
 // 世界配置加载后调用一次，构建实体（初始位置 = 白天日程点）
 export function initNpcs(cfgNpcs) {

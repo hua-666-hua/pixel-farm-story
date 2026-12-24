@@ -92,3 +92,14 @@ def record_announced_level(user_id: int, npc_id: str, level: int) -> None:
     data = load(user_id, npc_id)
     data["announced_level"] = level
     _write(user_id, npc_id, data)
+
+
+# ===== 恋人状态（confess_love 成功后写入，跨会话持久） =====
+def is_lover(user_id: int, npc_id: str) -> bool:
+    return bool(load(user_id, npc_id).get("lover", False))
+
+
+def set_lover(user_id: int, npc_id: str, flag: bool) -> None:
+    data = load(user_id, npc_id)
+    data["lover"] = flag
+    _write(user_id, npc_id, data)

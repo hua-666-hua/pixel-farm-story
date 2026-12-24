@@ -14,7 +14,7 @@ import { initUI, showLogin, showGame, updateHud, setPeriod, setDay,
          showFaintOverlay, hideFaintOverlay, spawnFadeIn, initDayDial, updateDayDial } from "./ui.js";
 import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
          tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js";
-import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs } from "./npc.js";
+import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs, setNpcFavor, setNpcFavorOne } from "./npc.js";
 import { loadSprites } from "./assets.js";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
@@ -394,6 +394,7 @@ async function sendChat(text, giftItemId = null) {
     if (seq !== chat.seq) return; // 过期响应：已 newer 请求，直接丢弃
     log.push({ role: "npc", text: resp.reply, actions: resp.actions || [] });
     chat.favor[npcId] = resp.favor;
+    setNpcFavorOne(npcId, resp.favor.points); // 好感同步到头顶爱心气泡
     if (typeof resp.gold === "number") {
       state.gold = resp.gold;
       setGold(resp.gold); // 里程碑金币到账即时刷新 HUD
@@ -474,6 +475,7 @@ function applySave(save) {
   setTilesFromSave(save.maps);
   setInventory(save.inventory);
   setToolLevels(save.tool_levels);
+  setNpcFavor(save.favor); // NPC 好感 → 头顶爱心气泡
   updateHotbarFor();
 }
 

@@ -137,7 +137,7 @@
 |------|------|
 | 方法 | `GET` |
 | 路径 | `/api/world/config` |
-| 功能 | 返回作物表、商店价格、4 个 NPC 配置与日程、工具升级价格等公共数据；**无需登录** |
+| 功能 | 返回作物表、商店价格、6 个 NPC 配置与日程、工具升级价格等公共数据；**无需登录** |
 | 请求参数 | 无 |
 | 返回示例 | 见下 |
 | 错误码 | 无 |
@@ -483,7 +483,8 @@
 |------|------|
 | 会话隔离 | 每个（用户, NPC）组合独立会话，保留最近 6 轮（12 条消息，M12），存 MySQL |
 | 消息结构 | 系统指令（NPC 角色卡，来自 world config 的 NPC 配置 + 游戏状态摘要 + 长期记忆）始终为第一条消息；会话历史成对保留或丢弃（M12）；每次请求前服务端终端打印本次完整消息列表 |
-| 工具调用 | ReAct 循环最多两轮（超时强制收尾）。工具：`query_farm_state`（农场概况+金币，M11 口径）、`search_village_lore`（Chroma 向量检索 top3 片段，模型判断世界观问题时调用）、`give_gift`、`accept_task`、`save_player_memory`（M19）。每轮调用服务端终端打印（轮次/工具/参数/结果摘要）；`query_farm_state` 与 `gift`/`task_accepted` 写入 `actions` |
+| 工具调用 | ReAct 循环最多两轮（超时强制收尾）。工具：`query_farm_state`（农场概况+金币，M11 口径）、`search_village_lore`（Chroma 向量检索 top3 片段，模型判断世界观问题时调用）、`give_gift`、`accept_task`、`save_player_memory`（M19）、`confess_love`（M24）。每轮调用服务端终端打印（轮次/工具/参数/结果摘要）；`query_farm_state` 与 `gift`/`task_accepted`/`lover` 写入 `actions` |
+| 告白与恋人（M24） | `confess_love`：玩家告白时模型必须调用；同时服务端对告白意图做确定性预检（正则识别），识别命中即直接执行告白校验并以系统提示把判定结果注入对话，保证恋人状态不依赖模型行为。服务端校验好感 ≥ 挚友线（`favor_levels` 最高档阈值，默认 100）：未达标返回失败（模型委婉拒绝，好感不变）；达标写入 `backend/data/memory/{user_id}_{npc_id}.json` 顶层 `lover: true`（跨会话持久，仅成功一次），返回成功并在 `actions` 追加 `{"type": "lover", "summary": "你们成为恋人了"}`；已是恋人时重复告白返回已有恋人提示。`lover=true` 后所有对话（含新会话）系统提示注入恋人关系，NPC 按 persona 恋人线生成称呼与语气 |
 | 长期记忆（M19） | 玩家偏好/目标经模型确认后由 `save_player_memory` 工具提取，按类别（偏好/目标/其他）存 `backend/data/memory/{user_id}_{npc_id}.json`；同（用户, NPC, 类别）仅保留最新一条并记录时间，超 30 天过期不注入；每次请求前注入系统指令并终端打印。送礼记录（游戏日）同文件持久化，用于 M8 每日限 1 次校验 |
 | 世界观检索（D7） | 语料 `village_lore.md` 按二级标题分片（8 片），智谱 embedding-3 向量化存 ChromaDB（`backend/data/chroma`）；模型经 `search_village_lore` 工具按需检索 top3 片段；检索不到不编造 |
 | 基础链路范围（5A） | 5A 已实现：状态注入、6 轮会话、角色卡（world config 的 `persona` 字段）、终端打印、M13 降级。送礼/工具调用/长期记忆/RAG 在 5B 实现，基础版 `actions` 恒为 `[]`、`favor.delta` 恒为 0 |

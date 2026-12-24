@@ -2,7 +2,7 @@
 import { TILE, VIEW_W, VIEW_H, TILE_INFO, T, inFarmArea } from "./world.js";
 import { player } from "./player.js";
 import { farm, facingInfo, HOTBAR } from "./farm.js";
-import { npcs, npcNear } from "./npc.js";
+import { npcs, npcNear, npcFavor } from "./npc.js";
 import { ASSET_MAP, sprite, drawEntry, drawSprite } from "./assets.js";
 
 export const camera = { x: 0, y: 0 };
@@ -316,7 +316,7 @@ function drawNPCs(ctx, map) {
       ctx.fillText("按 E 对话", px, py - 22);
     }
 
-    // 有可接任务：头顶金色"!"气泡
+    // 有可接任务：头顶金色"!"气泡（优先）；否则挚友（好感≥100）头顶爱心气泡
     if (npc.isOffered) {
       ctx.fillStyle = "#ffd23f";
       ctx.beginPath();
@@ -325,6 +325,22 @@ function drawNPCs(ctx, map) {
       ctx.fillStyle = "#7a3c00";
       ctx.font = "bold 11px sans-serif";
       ctx.fillText("!", px + 12, py - 30);
+    } else if ((npcFavor[npc.npc_id] || 0) >= 100) {
+      // 爱心气泡循环浮动演出
+      const bob = Math.round(Math.sin(performance.now() / 320 + npc.x) * 2);
+      const loveImg = sprite(ASSET_MAP.ui.love);
+      if (loveImg) {
+        drawSprite(ctx, loveImg, 0, 0, loveImg.naturalWidth, loveImg.naturalHeight,
+          px + 2, py - 84 + bob, 24, 24);
+      } else {
+        ctx.fillStyle = "#ff5f7a";
+        ctx.beginPath();
+        ctx.arc(px + 12, py - 72 + bob, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 10px sans-serif";
+        ctx.fillText("♥", px + 12, py - 68 + bob);
+      }
     }
     ctx.textAlign = "start";
     ctx.restore();

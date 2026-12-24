@@ -87,6 +87,7 @@ function buildVillage() {
   rect(g, 12, 20, 14, 22, T.HOUSE);
   rect(g, 22, 19, 24, 21, T.HOUSE);
   rect(g, 31, 20, 33, 22, T.HOUSE);
+  rect(g, 2, 25, 5, 27, T.WATER);         // 村南池塘（沈青钓鱼点）
   g[0][20] = T.SIGN;                      // 北边路牌 → 农场
   return g;
 }

@@ -1,5 +1,6 @@
 import copy
 import json
+import re
 
 from fastapi import HTTPException
 from openai import OpenAI
@@ -17,6 +18,8 @@ FALLBACK_LINES = {
     "lao_liu": "（老刘放下手里的告示）……村里这会儿忙，回头再细说。",
     "ke_lin": "（克林敲了敲铁砧）……嗯。炉子离不开人，先这样。",
     "ai_yi": "（艾姨慢慢直起腰）……哎，奶奶这会儿手上活儿没停，回头花园里慢慢聊。",
+    "lily": "（莉莉抱着花盆笑）……哎呀，花园里这会儿浇着水呢，回头聊呀！",
+    "shen_qing": "（沈青望着水面）……鱼还没咬钩。……先这样，回头聊。",
 }
 
 # M12：保留最近 6 轮（12 条消息）
@@ -63,6 +66,13 @@ TOOLS = [
                            "content": {"type": "string", "description": "要记住的内容，一句话"},
                        },
                        "required": ["category", "content"]},
+    }},
+    {"type": "function", "function": {
+        "name": "confess_love",
+        "description": "玩家向你告白（表达爱意、想成为恋人）时必须调用，由系统校验好感是否达到挚友。"
+                       "未达标：你会收到失败结果，必须委婉真诚地拒绝，不要答应、不要贬低对方；"
+                       "达标：你们成为恋人，请真诚地接受玩家心意。已是恋人时调用会返回提示。",
+        "parameters": {"type": "object", "properties": {}, "required": []},
     }},
 ]
 
@@ -139,11 +149,19 @@ def _build_system_prompt(cfg: dict, npc: dict, save, memories: list) -> str:
         f"3. 不要提及你是 AI 或程序，不要跳出游戏世界。\n"
         f"4. 玩家明确说出个人偏好或目标时，用 save_player_memory 记下来。\n"
         f"5. 玩家问起农场、金币或背包的具体情况时，必须先调用 query_farm_state 查询最新数据再回答，"
-        f"不要凭印象报数。"
+        f"不要凭印象报数。\n"
+        f"6. 玩家向你告白（表达爱意、想做恋人、求在一起等）时，无论你们关系如何，"
+        f"你必须先调用 confess_love 工具，由系统判定告白结果：工具返回失败就只能委婉拒绝，"
+        f"返回成功才能接受。绝不允许不调用工具就自行答应或拒绝告白。"
     )
     if memories:
         lines = "\n".join(f"- [{m['category']}] {m['content']}" for m in memories)
         prompt += f"\n\n你对这位玩家的长期记忆（可信，可在对话中自然提及）：\n{lines}"
+    # M24 恋人关系注入：confess_love 成功后跨会话生效，称呼与语气按 persona 恋人线
+    if memory_service.is_lover(save.user_id, npc["npc_id"]):
+        prompt += ("\n\n（重要：你们已经是恋人关系（玩家告白成功）。本次回复必须体现恋人身份："
+                   "使用恋人间的亲昵称呼（参考你的人物设定恋爱线中的恋人称呼，如莉莉的「你呀」），"
+                   "语气甜蜜亲近；这是已确定的事实，任何话题下都不要否认、忘记或重新确认这层关系。）")
     return prompt
 
 
@@ -182,6 +200,45 @@ def _process_gift(db: Session, save, npc: dict, item_id: str, cfg: dict) -> tupl
 def _tool_log(round_i: int, name: str, args: dict, result) -> None:
     print(f"[NPC工具] 第{round_i}轮 {name} 参数={json.dumps(args, ensure_ascii=False)} "
           f"结果={str(result)[:90].replace(chr(10), ' ')}", flush=True)
+
+
+def _do_confess(save, npc: dict, cfg: dict, actions: list) -> dict:
+    """M24 告白校验：好感达挚友（favor_levels 最高档）才允许成为恋人；状态写入长期记忆。"""
+    points = save.favor.get(npc["npc_id"], 0)
+    best = max(cfg["favor_levels"], key=lambda l: l["threshold"])
+    if memory_service.is_lover(save.user_id, npc["npc_id"]):
+        return {"success": False, "already": True,
+                "error": "你们已经是恋人了，请温柔地回应玩家的心意"}
+    if points >= best["threshold"]:
+        memory_service.set_lover(save.user_id, npc["npc_id"], True)
+        print(f"[告白] user={save.user_id} npc={npc['npc_id']} 成功（好感 {points}）", flush=True)
+        actions.append({"type": "lover", "summary": "你们成为恋人了"})
+        return {"success": True,
+                "message": f"告白成功！你们成为恋人了（好感 {points} ≥ 挚友线 "
+                           f"{best['threshold']}）。请真诚地接受玩家的心意。"}
+    return {"success": False,
+            "error": f"好感度不足（当前 {points}，成为恋人需要达到「{best['name']}」"
+                     f"{best['threshold']}）。请委婉真诚地拒绝玩家的告白，"
+                     f"不要答应，也不要贬低对方，可以鼓励对方多来聊聊"}
+
+
+# 告白意图确定性预检（M24）：LLM 不一定可靠调用工具，恋人状态必须由系统保证
+CONFESSION_RE = re.compile(
+    r"告白|表白|心悦|我爱你|我喜欢你|喜欢你很久|做我.{0,6}恋人|"
+    r"做我.{0,4}(男|女)朋友|当我.{0,4}(男|女)朋友|和我(在|谈)一起|在一起(吧|好不好|好不好嘛)")
+
+
+def _confess_note(result: dict) -> str:
+    if result.get("success"):
+        return ("\n（系统提示：系统已判定告白成功，你们正式成为恋人。"
+                "请在这次对话里真诚地接受玩家的心意，按你的人设恋人线使用恋人称呼。"
+                "不要再调用 confess_love 工具。）")
+    if result.get("already"):
+        return ("\n（系统提示：你们已经是恋人了。请温柔地回应玩家的心意，"
+                "不要重新确认关系。不要再调用 confess_love 工具。）")
+    return (f"\n（系统提示：系统已判定告白失败——{result.get('error', '好感度不足')}。"
+            "请在这次对话里委婉真诚地拒绝玩家的告白，不要答应，也不要贬低对方。"
+            "不要再调用 confess_love 工具。）")
 
 
 def _execute_tool(db: Session, save, npc: dict, name: str, args: dict,
@@ -227,6 +284,8 @@ def _execute_tool(db: Session, save, npc: dict, name: str, args: dict,
                                           args.get("category", "其他"),
                                           args.get("content", ""))
         result = {"success": True, "saved": saved}
+    elif name == "confess_love":
+        result = _do_confess(save, npc, cfg, actions)
     else:
         result = {"error": f"未知工具 {name}"}
     _tool_log(round_i, name, args, result)
@@ -273,7 +332,14 @@ def chat(db: Session, save, session: ChatSession, npc: dict,
               + "; ".join(f"[{m['category']}] {m['content'][:30]}" for m in memories),
               flush=True)
 
-    user_content = user_message + level_up_note
+    # M24 告白确定性预检：识别告白意图后由系统直接校验（恋人状态必须可靠），台词仍由 LLM 生成
+    confess_note = ""
+    if CONFESSION_RE.search(user_message) and "不喜欢" not in user_message:
+        result = _do_confess(save, npc, cfg, actions)
+        confess_note = _confess_note(result)
+        print(f"[告白预检] user={save.user_id} npc={npc['npc_id']} result={result}", flush=True)
+
+    user_content = user_message + level_up_note + confess_note
     if gift_item_id:
         crop_name = next(c["name"] for c in cfg["crops"] if c["crop_id"] == gift_item_id)
         user_content += (f"\n（系统提示：玩家刚刚送给你一个{crop_name}，礼物已由系统签收，"

@@ -76,6 +76,8 @@ export const ASSET_MAP = {
       curlyhair_grayblack:  ["characters/walk/curlyhair_grayblack_walk_strip8.png",  "characters/idle/curlyhair_grayblack_idle_strip9.png"],
       spikeyhair_redbrown:  ["characters/walk/spikeyhair_redbrown_walk_strip8.png",  "characters/idle/spikeyhair_redbrown_idle_strip9.png"],
       longhair_silverwhite: ["characters/walk/longhair_silverwhite_walk_strip8.png", "characters/idle/longhair_silverwhite_idle_strip9.png"],
+      lily_gold:            ["characters/walk/lily_walk_strip8.png",                 "characters/idle/lily_idle_strip9.png"],
+      mophair:              ["characters/walk/mophair_walk_strip8.png",              "characters/idle/mophair_idle_strip9.png"],
     },
     // 帧内角色锚点：脚底 y=40、身体中线 x=48；源绘制区 32×32（(32,16) 起）
     srcRect: [32, 16, 32, 32],
@@ -88,6 +90,7 @@ export const ASSET_MAP = {
     player: "shorthair",
     pi_ye: "bowlhair_silver", lao_liu: "curlyhair_grayblack",
     ke_lin: "spikeyhair_redbrown", ai_yi: "longhair_silverwhite",
+    lily: "lily_gold", shen_qing: "mophair",
   },
 
   // 作物 6 阶段（crops/{name}_00~05.png）；番茄用 beetroot 贴图替代
@@ -104,6 +107,7 @@ export const ASSET_MAP = {
   ui: {
     seed: "crops/seeds_generic.png",            // 种子通用图标
     chat: "ui/icons/expression_chat.png",       // "按E对话"气泡
+    love: "ui/icons/expression_love.png",       // 挚友/恋人爱心气泡
   },
 };
 

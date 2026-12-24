@@ -1,8 +1,14 @@
+import copy
+import json
+
+from fastapi import HTTPException
 from openai import OpenAI
 from sqlalchemy.orm import Session
 
 from ..core.config import Config
 from ..db.models import ChatSession
+from . import memory_service, task_service
+from .knowledge_service import search_lore
 from .save_service import load_world_config
 
 # M13：LLM 失败/超时的固定台词，无任何状态副作用
@@ -15,6 +21,50 @@ FALLBACK_LINES = {
 
 # M12：保留最近 6 轮（12 条消息）
 MAX_HISTORY_MESSAGES = 12
+# ReAct 最多两轮工具调用
+MAX_TOOL_ROUNDS = 2
+
+TOOLS = [
+    {"type": "function", "function": {
+        "name": "query_farm_state",
+        "description": "查询玩家的农场概况（开垦/种植/成熟）与金币、背包汇总",
+        "parameters": {"type": "object", "properties": {}, "required": []},
+    }},
+    {"type": "function", "function": {
+        "name": "search_village_lore",
+        "description": "检索望丰村世界观资料（村庄历史、节日风俗、地理、其他村民背景、作物知识）。"
+                       "当玩家问及节日、历史、其他村民的背景故事、作物知识等世界观内容时必须调用；"
+                       "资料里没有的答案不要编造。",
+        "parameters": {"type": "object",
+                       "properties": {"query": {"type": "string", "description": "检索关键词"}},
+                       "required": ["query"]},
+    }},
+    {"type": "function", "function": {
+        "name": "give_gift",
+        "description": "玩家在对话中当面把某件农产品送给你时调用。好感度由系统按偏好表确定，你只负责致谢",
+        "parameters": {"type": "object",
+                       "properties": {"item_id": {"type": "string", "description": "赠送的物品ID，如 radish"}},
+                       "required": ["item_id"]},
+    }},
+    {"type": "function", "function": {
+        "name": "accept_task",
+        "description": "玩家在对话中答应接下任务时调用，把任务标记为进行中",
+        "parameters": {"type": "object",
+                       "properties": {"task_id": {"type": "string", "description": "任务ID，如 t_potato_stock"}},
+                       "required": ["task_id"]},
+    }},
+    {"type": "function", "function": {
+        "name": "save_player_memory",
+        "description": "当玩家明确表达个人偏好或目标（如最喜欢的作物、想攒钱升级的工具）并经你确认时调用，"
+                       "把它记成长期记忆。category 固定为：偏好/目标/其他。",
+        "parameters": {"type": "object",
+                       "properties": {
+                           "category": {"type": "string", "enum": ["偏好", "目标", "其他"]},
+                           "content": {"type": "string", "description": "要记住的内容，一句话"},
+                       },
+                       "required": ["category", "content"]},
+    }},
+]
 
 
 def get_or_create_session(db: Session, user_id: int, npc_id: str) -> ChatSession:
@@ -50,17 +100,15 @@ def _level_of(cfg: dict, points: int) -> dict:
     return {"level": level, "level_name": name}
 
 
-def _build_system_prompt(cfg: dict, npc: dict, save) -> str:
+def _build_system_prompt(cfg: dict, npc: dict, save, memories: list) -> str:
     farm = _farm_summary(save)
     crops = "、".join(f"{k}×{v}" for k, v in farm["crop_counts"].items()) or "暂无"
-    inventory = ("、" .join(f"{i['item_id']}×{i['count']}" for i in save.inventory)
+    inventory = ("、".join(f"{i['item_id']}×{i['count']}" for i in save.inventory)
                  or "空")
-    seed_prices = "；".join(f"{c['name']}种子{c['seed_price']}金币"
-                           for c in cfg["crops"])
-    sell_prices = "；".join(f"{c['name']}{c['sell_price']}金币"
-                           for c in cfg["crops"])
+    seed_prices = "；".join(f"{c['name']}种子{c['seed_price']}金币" for c in cfg["crops"])
+    sell_prices = "；".join(f"{c['name']}{c['sell_price']}金币" for c in cfg["crops"])
     points = save.favor.get(npc["npc_id"], 0)
-    return (
+    prompt = (
         f"你是望丰村的村民「{npc['name']}」，身份是{npc['role']}。人物速写：{npc.get('persona', '')}\n"
         f"\n游戏当前状态（供你自然引用，不要罗列报数）：\n"
         f"- 今天是第 {save.day} 天，时段：{'白天' if save.period == 'day' else '夜晚'}\n"
@@ -74,10 +122,16 @@ def _build_system_prompt(cfg: dict, npc: dict, save) -> str:
         f"- 农产品收购价：{sell_prices}\n"
         f"\n要求：\n"
         f"1. 始终以 {npc['name']} 的身份、性格和口吻说话，口语化、简短，每次不超过三句话。\n"
-        f"2. 只谈论望丰村的世界观和当前游戏状态；资料里没有的事情不要编造，可以说\"不太清楚\"。\n"
+        f"2. 只谈论望丰村的世界观和当前游戏状态；世界观问题用 search_village_lore 查证，查不到就说\"不太清楚\"。\n"
         f"3. 不要提及你是 AI 或程序，不要跳出游戏世界。\n"
-        f"4. 需要查询农场数据时，直接引用上方\"游戏当前状态\"中的信息即可。"
+        f"4. 玩家明确说出个人偏好或目标时，用 save_player_memory 记下来。\n"
+        f"5. 玩家问起农场、金币或背包的具体情况时，必须先调用 query_farm_state 查询最新数据再回答，"
+        f"不要凭印象报数。"
     )
+    if memories:
+        lines = "\n".join(f"- [{m['category']}] {m['content']}" for m in memories)
+        prompt += f"\n\n你对这位玩家的长期记忆（可信，可在对话中自然提及）：\n{lines}"
+    return prompt
 
 
 def _trim_history(history: list) -> list:
@@ -87,17 +141,113 @@ def _trim_history(history: list) -> list:
     return history
 
 
-def chat(db: Session, save, session: ChatSession, npc: dict, user_message: str) -> dict:
+def _process_gift(db: Session, save, npc: dict, item_id: str, cfg: dict) -> tuple[int, dict]:
+    """确定性送礼（api.md 送礼通道）：校验→扣物品→加好感→记录。返回 (delta, action)。"""
+    if next((c for c in cfg["crops"] if c["crop_id"] == item_id), None) is None:
+        raise HTTPException(status_code=409, detail="该物品不能作为礼物赠送")
+    inventory = copy.deepcopy(save.inventory)
+    item = next((i for i in inventory if i["item_id"] == item_id), None)
+    if item is None or item["count"] < 1:
+        raise HTTPException(status_code=409, detail="赠送物品不在背包中")
+    if memory_service.has_gifted_today(save.user_id, npc["npc_id"], save.day):
+        raise HTTPException(status_code=409, detail="今天已经送过礼物了（M8 每日限1次）")
+    delta = (cfg["gift"]["preferred_bonus"] if item_id in npc.get("preferred_gifts", [])
+             else cfg["gift"]["normal_bonus"])
+    item["count"] -= 1
+    if item["count"] == 0:
+        inventory.remove(item)
+    save.inventory = inventory  # 重新赋值触发变更检测
+    favor = copy.deepcopy(save.favor)
+    favor[npc["npc_id"]] = favor.get(npc["npc_id"], 0) + delta
+    save.favor = favor
+    memory_service.add_gift_record(save.user_id, npc["npc_id"], save.day, item_id, delta)
+    return delta, {"type": "gift", "item_id": item_id, "favor_delta": delta}
+
+
+def _tool_log(round_i: int, name: str, args: dict, result) -> None:
+    print(f"[NPC工具] 第{round_i}轮 {name} 参数={json.dumps(args, ensure_ascii=False)} "
+          f"结果={str(result)[:90].replace(chr(10), ' ')}", flush=True)
+
+
+def _execute_tool(db: Session, save, npc: dict, name: str, args: dict,
+                  actions: list, round_i: int) -> str:
     cfg = load_world_config()
+    result = {}
+    if name == "query_farm_state":
+        farm = _farm_summary(save)
+        result = {"day": save.day, "period": save.period, "gold": save.gold,
+                  "farm": {"tilled": farm["tilled"], "crops": farm["crop_counts"],
+                           "mature": farm["mature"]},
+                  "inventory": {i["item_id"]: i["count"] for i in save.inventory}}
+        actions.append({"type": "query_farm_state",
+                        "summary": f"第{save.day}天，金币{save.gold}，"
+                                   f"开垦{farm['tilled']}块，成熟{farm['mature']}块"})
+    elif name == "search_village_lore":
+        try:
+            hits = search_lore(args.get("query", ""), k=3)
+            result = {"found": bool(hits),
+                      "chunks": [{"source": m, "text": d[:200]} for d, m in hits]}
+        except Exception as e:  # 嵌入服务不可用时不阻断对话
+            result = {"found": False, "error": f"检索服务暂时不可用: {type(e).__name__}"}
+    elif name == "give_gift":
+        try:
+            delta, action = _process_gift(db, save, npc, args.get("item_id", ""), cfg)
+            actions.append(action)
+            result = {"success": True, "favor_delta": delta}
+        except HTTPException as e:
+            result = {"success": False, "error": e.detail}
+    elif name == "accept_task":
+        try:
+            task_service.accept(db, save, args.get("task_id", ""))
+            actions.append({"type": "task_accepted",
+                            "task_id": args.get("task_id"), "status": "active"})
+            result = {"success": True}
+        except HTTPException as e:
+            result = {"success": False, "error": e.detail}
+    elif name == "save_player_memory":
+        saved = memory_service.add_memory(save.user_id, npc["npc_id"],
+                                          args.get("category", "其他"),
+                                          args.get("content", ""))
+        result = {"success": True, "saved": saved}
+    else:
+        result = {"error": f"未知工具 {name}"}
+    _tool_log(round_i, name, args, result)
+    return json.dumps(result, ensure_ascii=False)
 
-    messages = [{"role": "system", "content": _build_system_prompt(cfg, npc, save)}]
-    # M12：把本轮提问计入历史后成对裁剪，发送总数稳定为 13 条（系统指令 + 最近 6 轮）
+
+def chat(db: Session, save, session: ChatSession, npc: dict,
+         user_message: str, gift_item_id: str | None = None) -> dict:
+    cfg = load_world_config()
+    actions: list = []
+    favor_delta = 0
+
+    # 送礼预处理（api.md 送礼通道：确定性执行，LLM 只生成回应文本）
+    if gift_item_id:
+        favor_delta, gift_action = _process_gift(db, save, npc, gift_item_id, cfg)
+        actions.append(gift_action)
+        print(f"[NPC送礼] user={save.user_id} npc={npc['npc_id']} "
+              f"item={gift_item_id} favor_delta={favor_delta}", flush=True)
+
+    # M19 记忆注入
+    memories = memory_service.valid_memories(save.user_id, npc["npc_id"])
+    if memories:
+        print(f"[NPC记忆] user={save.user_id} npc={npc['npc_id']} 注入{len(memories)}条: "
+              + "; ".join(f"[{m['category']}] {m['content'][:30]}" for m in memories),
+              flush=True)
+
+    user_content = user_message
+    if gift_item_id:
+        crop_name = next(c["name"] for c in cfg["crops"] if c["crop_id"] == gift_item_id)
+        user_content += (f"\n（系统提示：玩家刚刚送给你一个{crop_name}，礼物已由系统签收，"
+                         f"好感度已加 {favor_delta}。请自然地表达感谢，不要拒绝，"
+                         f"也不要再调用 give_gift 工具。）")
+
+    messages = [{"role": "system", "content": _build_system_prompt(cfg, npc, save, memories)}]
+    # M12：本轮提问计入历史后成对裁剪
     history = _trim_history(list(session.messages)
-                            + [{"role": "user", "content": user_message}])
-    for m in history:
-        messages.append({"role": m["role"], "content": m["content"]})
+                            + [{"role": "user", "content": user_content}])
+    messages += [{"role": m["role"], "content": m["content"]} for m in history]
 
-    # 每次请求前打印本次完整消息列表（调试用）
     print(f"[NPC对话] user={save.user_id} npc={npc['npc_id']} 本次消息数={len(messages)}",
           flush=True)
     for m in messages:
@@ -108,14 +258,42 @@ def chat(db: Session, save, session: ChatSession, npc: dict, user_message: str) 
         if not (Config.LLM_API_KEY and Config.LLM_BASE_URL and Config.LLM_MODEL):
             raise RuntimeError("LLM 配置缺失（.env 中 LLM_API_KEY/LLM_BASE_URL/LLM_MODEL）")
         client = OpenAI(api_key=Config.LLM_API_KEY,
-                        base_url=Config.LLM_BASE_URL, timeout=30)
-        resp = client.chat.completions.create(
-            model=Config.LLM_MODEL, messages=messages,
-            temperature=0.8, max_tokens=300,
-        )
-        reply = (resp.choices[0].message.content or "").strip()
+                        base_url=Config.LLM_BASE_URL, timeout=60)
+        for round_i in range(1, MAX_TOOL_ROUNDS + 1):
+            resp = client.chat.completions.create(
+                model=Config.LLM_MODEL, messages=messages, tools=TOOLS,
+                temperature=0.8, max_tokens=400,
+            )
+            msg = resp.choices[0].message
+            if not msg.tool_calls:
+                reply = (msg.content or "").strip()
+                break
+            messages.append({
+                "role": "assistant", "content": msg.content or "",
+                "tool_calls": [{"id": tc.id, "type": "function",
+                                "function": {"name": tc.function.name,
+                                             "arguments": tc.function.arguments}}
+                               for tc in msg.tool_calls],
+            })
+            for tc in msg.tool_calls:
+                try:
+                    args = json.loads(tc.function.arguments or "{}")
+                except json.JSONDecodeError:
+                    args = {}
+                result = _execute_tool(db, save, npc, tc.function.name,
+                                       args, actions, round_i)
+                messages.append({"role": "tool", "tool_call_id": tc.id,
+                                 "content": result})
+        if not reply:  # 两轮后仍在调工具 → 强制收尾
+            resp = client.chat.completions.create(
+                model=Config.LLM_MODEL, messages=messages,
+                temperature=0.8, max_tokens=400,
+            )
+            reply = (resp.choices[0].message.content or "").strip()
         if not reply:
             raise RuntimeError("LLM 返回空回复")
+    except HTTPException:
+        raise  # 送礼校验等业务错误直接抛出
     except Exception as e:  # M13 降级
         fallback = True
         reply = FALLBACK_LINES.get(npc["npc_id"], "……嗯，回头再聊。")
@@ -123,15 +301,16 @@ def chat(db: Session, save, session: ChatSession, npc: dict, user_message: str) 
               flush=True)
 
     if not fallback:
-        # M13：降级时无任何状态副作用，仅成功对话才写入会话历史
+        # M13：降级时无会话副作用（送礼等确定性副作用已在此之前持久化）
         history = _trim_history(history + [{"role": "assistant", "content": reply}])
         session.messages = history  # 重新赋值触发变更检测
         db.commit()
 
+    points = save.favor.get(npc["npc_id"], 0)
     return {
         "reply": reply,
         "fallback": fallback,
-        "favor": {"points": save.favor.get(npc["npc_id"], 0), "delta": 0,
-                  **_level_of(cfg, save.favor.get(npc["npc_id"], 0))},
-        "actions": [],  # 5A 基础版：工具调用在 5B 实现
+        "favor": {"points": points, "delta": favor_delta,
+                  **_level_of(cfg, points)},
+        "actions": actions,
     }

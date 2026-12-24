@@ -26,4 +26,5 @@ def chat(body: ChatRequest,
         raise HTTPException(status_code=404, detail="NPC不存在")
     save = save_service.get_or_create_save(db, current_user["id"])
     session = npc_chat_service.get_or_create_session(db, current_user["id"], npc["npc_id"])
-    return npc_chat_service.chat(db, save, session, npc, body.message)
+    return npc_chat_service.chat(db, save, session, npc, body.message,
+                                 gift_item_id=body.gift_item_id)

@@ -434,9 +434,10 @@
 | 事项 | 约定 |
 |------|------|
 | 会话隔离 | 每个（用户, NPC）组合独立会话，保留最近 6 轮（12 条消息，M12），存 MySQL |
-| 消息结构 | 系统指令（NPC 角色卡，来自 world config 的 NPC 配置 + 游戏状态摘要）始终为第一条消息；会话历史成对保留或丢弃（M12）；每次请求前服务端终端打印本次完整消息列表 |
-| 长期记忆 | 礼物记录、任务回忆按（用户, NPC）持久化；Lv4 时注入过往收礼与任务摘要（M19） |
-| 世界观检索 | 对用户消息做向量检索（本地向量库，D7），取相关片段注入提示词；检索不到不编造 |
+| 消息结构 | 系统指令（NPC 角色卡，来自 world config 的 NPC 配置 + 游戏状态摘要 + 长期记忆）始终为第一条消息；会话历史成对保留或丢弃（M12）；每次请求前服务端终端打印本次完整消息列表 |
+| 工具调用 | ReAct 循环最多两轮（超时强制收尾）。工具：`query_farm_state`（农场概况+金币，M11 口径）、`search_village_lore`（Chroma 向量检索 top3 片段，模型判断世界观问题时调用）、`give_gift`、`accept_task`、`save_player_memory`（M19）。每轮调用服务端终端打印（轮次/工具/参数/结果摘要）；`query_farm_state` 与 `gift`/`task_accepted` 写入 `actions` |
+| 长期记忆（M19） | 玩家偏好/目标经模型确认后由 `save_player_memory` 工具提取，按类别（偏好/目标/其他）存 `backend/data/memory/{user_id}_{npc_id}.json`；同（用户, NPC, 类别）仅保留最新一条并记录时间，超 30 天过期不注入；每次请求前注入系统指令并终端打印。送礼记录（游戏日）同文件持久化，用于 M8 每日限 1 次校验 |
+| 世界观检索（D7） | 语料 `village_lore.md` 按二级标题分片（8 片），智谱 embedding-3 向量化存 ChromaDB（`backend/data/chroma`）；模型经 `search_village_lore` 工具按需检索 top3 片段；检索不到不编造 |
 | 基础链路范围（5A） | 5A 已实现：状态注入、6 轮会话、角色卡（world config 的 `persona` 字段）、终端打印、M13 降级。送礼/工具调用/长期记忆/RAG 在 5B 实现，基础版 `actions` 恒为 `[]`、`favor.delta` 恒为 0 |
 | 游戏状态注入 | 日期、时段、好感度等级、农场概况（M11：农场+金币，背包仅汇总） |
 | 兜底（M13） | LLM 失败/超时返回 `fallback: true`，`reply` 为该 NPC 固定台词，无任何状态副作用 |

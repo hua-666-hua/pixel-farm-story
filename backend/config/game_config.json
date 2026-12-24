@@ -13,6 +13,12 @@
     {"level": 4, "name": "挚友", "threshold": 100}
   ],
   "gift": {"normal_bonus": 3, "preferred_bonus": 8, "daily_limit": 1},
+  "tasks": [
+    {"task_id": "t_newbie_radish", "title": "新手收成", "npc_id": "lao_liu", "item_id": "radish", "count": 5, "reward_gold": 60, "reward_favor": 10},
+    {"task_id": "t_potato_stock", "title": "土豆囤货", "npc_id": "pi_ye", "item_id": "potato", "count": 3, "reward_gold": 50, "reward_favor": 8},
+    {"task_id": "t_tomato_dinner", "title": "晚餐食材", "npc_id": "ke_lin", "item_id": "tomato", "count": 2, "reward_gold": 55, "reward_favor": 8},
+    {"task_id": "t_pumpkin_gift", "title": "南瓜贺礼", "npc_id": "ai_yi", "item_id": "pumpkin", "count": 1, "reward_gold": 70, "reward_favor": 12}
+  ],
   "tool_upgrade": {
     "hoe": {"price": 300, "effect": "开垦范围 1×1 → 3×3"},
     "can": {"price": 300, "effect": "浇灌范围 1×1 → 3×3"}

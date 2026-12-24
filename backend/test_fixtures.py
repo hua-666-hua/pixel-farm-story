@@ -8,9 +8,15 @@ sys.path.insert(0, ".")
 from app.core.config import Config  # noqa: E402
 
 
-def reset_test02_save(with_seeds: bool = False) -> int:
-    """重置 test02 的存档为初始状态；with_seeds=True 时发放 5 包萝卜种子（供农场测试）。"""
-    inventory = json.dumps([{"item_id": "radish_seed", "count": 5}]) if with_seeds else "[]"
+def reset_test02_save(with_seeds: bool = False, inventory: list | None = None,
+                      gold: int = 50) -> int:
+    """重置 test02 的存档为初始状态。
+
+    with_seeds=True 时发放 5 包萝卜种子（农场测试用）；
+    inventory 传入自定义背包列表（商店/任务测试用）；gold 指定初始金币。
+    """
+    if inventory is None:
+        inventory = [{"item_id": "radish_seed", "count": 5}] if with_seeds else []
     conn = pymysql.connect(
         host=Config.DB_HOST, port=Config.DB_PORT,
         user=Config.DB_USER, password=Config.DB_PASSWORD,
@@ -24,12 +30,13 @@ def reset_test02_save(with_seeds: bool = False) -> int:
                 raise RuntimeError("test02 不存在，请先运行 test_phase1.py")
             user_id = row[0]
             cur.execute(
-                "UPDATE saves SET day=1, period='day', gold=50, tutorial_done=0, "
+                "UPDATE saves SET day=1, period='day', gold=%s, tutorial_done=0, "
                 "player_map='farm', player_x=200, player_y=150, "
                 "tool_levels=%s, inventory=%s, favor=%s, tasks='[]', "
                 "maps=%s, last_sleep_at=NULL WHERE user_id=%s",
-                ('{"hoe": 1, "can": 1}',
-                 inventory,
+                (gold,
+                 '{"hoe": 1, "can": 1}',
+                 json.dumps(inventory),
                  json.dumps({"pi_ye": 0, "lao_liu": 0, "ke_lin": 0, "ai_yi": 0}),
                  json.dumps({"farm": {"tiles": []}, "village": {"tiles": []}}),
                  user_id))

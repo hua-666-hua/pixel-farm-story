@@ -155,6 +155,12 @@
     {"level": 4, "name": "挚友", "threshold": 100}
   ],
   "gift": {"normal_bonus": 3, "preferred_bonus": 8, "daily_limit": 1},
+  "tasks": [
+    {"task_id": "t_newbie_radish", "title": "新手收成", "npc_id": "lao_liu", "item_id": "radish", "count": 5, "reward_gold": 60, "reward_favor": 10},
+    {"task_id": "t_potato_stock", "title": "土豆囤货", "npc_id": "pi_ye", "item_id": "potato", "count": 3, "reward_gold": 50, "reward_favor": 8},
+    {"task_id": "t_tomato_dinner", "title": "晚餐食材", "npc_id": "ke_lin", "item_id": "tomato", "count": 2, "reward_gold": 55, "reward_favor": 8},
+    {"task_id": "t_pumpkin_gift", "title": "南瓜贺礼", "npc_id": "ai_yi", "item_id": "pumpkin", "count": 1, "reward_gold": 70, "reward_favor": 12}
+  ],
   "tool_upgrade": {
     "hoe": {"price": 300, "effect": "开垦范围 1×1 → 3×3"},
     "can": {"price": 300, "effect": "浇灌范围 1×1 → 3×3"}
@@ -203,7 +209,7 @@
 |------|------|
 | 方法 | `POST` |
 | 路径 | `/api/shop/sell` |
-| 功能 | 校验库存充足 → 扣物品、加金币 |
+| 功能 | 校验背包数量足够 → 扣物品、加金币（卖价=作物售价；种子不可出售） |
 | 请求参数 | `{"item_id": "radish", "count": 2}` |
 | 返回示例 | 同 3.1 结构 |
 | 错误码 | `401`；`404` 物品不存在；`409` 库存不足 / 非可出售物品；`422` |
@@ -279,7 +285,7 @@
 |------|------|
 | 方法 | `GET` |
 | 路径 | `/api/tasks` |
-| 功能 | 返回当前用户全部任务（进行中 + 已完成） |
+| 功能 | 返回任务目录（world config 下发）与当前用户各任务状态：`offered` 未接取 / `active` 进行中 / `completed` 已完成 |
 | 请求参数 | 无 |
 | 返回示例 | 见下 |
 | 错误码 | `401` |
@@ -329,8 +335,8 @@
 | 项目 | 内容 |
 |------|------|
 | 方法 | `POST` |
-| 路径 | `/api/tools/upgrade` |
-| 功能 | 校验金币 ≥300 且未升级（M6）→ 扣金币，工具等级 1→2 |
+| 路径 | `/api/game/upgrade` |
+| 功能 | 校验工具为锄头/水壶、当前仅 1 级（每件仅一级，M6）、金币 ≥300 → 扣金币、等级 1→2 |
 | 请求参数 | `{"tool_id": "hoe"}` |
 | 返回示例 | `{"gold": 20, "tool_levels": {"hoe": 2, "can": 1}}` |
 | 错误码 | `401`；`404` 工具不存在；`409` 金币不足 / 已升级；`422` |

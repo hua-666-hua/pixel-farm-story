@@ -6,6 +6,7 @@
     {"crop_id": "pumpkin", "name": "南瓜", "seed_id": "pumpkin_seed", "seed_price": 50, "sell_price": 120, "grow_days": 6}
   ],
   "time": {"day_seconds": 60, "day_duration": 40, "night_duration": 20, "faint_after_night_seconds": 40, "faint_penalty_gold": 20},
+  "spawn_point": {"map": "farm", "x": 1024, "y": 304},
   "favor_levels": [
     {"level": 1, "name": "陌生", "threshold": 0},
     {"level": 2, "name": "相识", "threshold": 20},

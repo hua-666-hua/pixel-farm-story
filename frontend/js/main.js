@@ -11,7 +11,7 @@ import { initUI, showLogin, showGame, updateHud, setPeriod, setDay,
          setGold, setSleepyHint, openPanel, closePanel, refreshPanel,
          renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal,
          renderBackpackPanel, renderChatPanel, renderGiftPanel,
-         showFaintOverlay, hideFaintOverlay } from "./ui.js";
+         showFaintOverlay, hideFaintOverlay, spawnFadeIn } from "./ui.js";
 import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
          tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js";
 import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs } from "./npc.js";
@@ -188,6 +188,8 @@ function finishDayTransition(resp) {
   setSleepyHint(false);
   showDayTransition(resp.day, async () => {
     setDay(resp.day);
+    spawnAt(); // 新的一天：在农舍门口醒来
+    spawnFadeIn();
     try {
       const save = await getSave();
       applySave(save); // 生长结算/浇水重置以服务端为准
@@ -454,6 +456,19 @@ function applySave(save) {
   updateHotbarFor();
 }
 
+// 出生点：农舍正门下方 1~2 格可通行处（config.spawn_point）；
+// 登录/刷新与每个新的一天（睡觉醒来、晕倒醒来）统一在此出生，
+// 不再读取存档 player_pos（字段照常写回，仅读取端不再使用）
+function spawnAt() {
+  const sp = world.cfg && world.cfg.spawn_point;
+  const map = getMap(sp && sp.map); // 无效 map 会回退 farm（getMap 兜底）
+  if (sp && sp.map && map.name === sp.map) {
+    setPos(sp.x, sp.y, map.name);
+  } else {
+    setPos(HOUSE_DOOR.x, HOUSE_DOOR.y + 32, HOUSE_DOOR.map); // 缺省：门口下方一格
+  }
+}
+
 async function startGame(save) {
   if (!world.cfg) {
     try {
@@ -463,7 +478,8 @@ async function startGame(save) {
     }
   }
   try { await fetchTasks(); } catch { /* "!"标记下次打开面板时再取 */ }
-  setPos(save.player_pos.x, save.player_pos.y, save.player_pos.map);
+  spawnAt(); // 统一出生在农舍门口（不用存档 player_pos）
+  spawnFadeIn(); // 出生瞬间 0.5s 淡入
   updateHud(save);
   applySave(save);
   // 与存档时段衔接：夜晚存档停在夜晚，等待睡觉过日（M21）

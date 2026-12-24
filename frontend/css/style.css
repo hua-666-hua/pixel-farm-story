@@ -455,6 +455,9 @@ canvas { image-rendering: pixelated; }
 
 #fade.show { opacity: 1; }
 
+/* 出生淡入（0.5s 揭开黑屏） */
+#fade.spawn-fade { transition: opacity 0.5s ease; }
+
 #fade-text {
   color: #f2c14e;
   font-size: 34px;

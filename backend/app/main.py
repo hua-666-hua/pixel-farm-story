@@ -1,9 +1,13 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
+
+import mimetypes
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from .core.config import Config
 from .db import models  # noqa: F401  确保模型注册到 Base
@@ -62,3 +66,14 @@ app.include_router(shop.router)
 app.include_router(task.router)
 app.include_router(npc.router)
 app.include_router(grove.router)
+
+# 托管前端静态资源（必须晚于路由注册，避免 / 前缀吞掉 /api/*）：
+# 访问 http://localhost:8000/ 直接进游戏，前后端同源免 CORS；
+# 5500 静态服务器开发方式仍可用（CORS 白名单保留）
+_FRONTEND_DIR = Path(__file__).resolve().parent.parent.parent / "frontend"
+if _FRONTEND_DIR.is_dir():
+    # Windows 注册表可能把 .js 标成 text/plain，浏览器会拒绝 ES module，显式纠正
+    mimetypes.add_type("text/javascript", ".js")
+    mimetypes.add_type("text/javascript", ".mjs")
+    mimetypes.add_type("text/css", ".css")
+    app.mount("/", StaticFiles(directory=_FRONTEND_DIR, html=True), name="frontend")

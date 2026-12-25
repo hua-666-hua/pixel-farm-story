@@ -1,5 +1,6 @@
 // ===== 后端 API 封装：token 管理、统一错误解析、401 自动跳登录 =====
-const API_BASE = "http://127.0.0.1:8000";
+// FastAPI 托管前端（8000 同源）时走相对路径；5500 静态服务器开发方式走绝对地址
+const API_BASE = location.port === "8000" ? "" : "http://127.0.0.1:8000";
 const TOKEN_KEY = "farm_token";
 
 export function getToken() { return localStorage.getItem(TOKEN_KEY); }

@@ -73,6 +73,11 @@ export function saveAppearance(appearance) {
   return apiFetch("/api/save", { method: "PUT", auth: true, body: { appearance } });
 }
 
+// 玩家名字（任务二）：开场登记填写，随首次存档写入
+export function savePlayerName(playerName) {
+  return apiFetch("/api/save", { method: "PUT", auth: true, body: { player_name: playerName } });
+}
+
 // 农场动作与睡觉（本阶段种植闭环）
 export function farmAction(action, body) {
   return apiFetch(`/api/farm/${action}`, { method: "POST", auth: true, body });

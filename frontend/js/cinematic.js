@@ -3,7 +3,7 @@
 // 开场播放期间 cinematicActive() 为真，main.js 主循环据此冻结游戏时钟。
 
 import { ASSET_MAP, assetPath } from "./assets.js";
-import { saveAppearance } from "./api.js";
+import { saveAppearance, savePlayerName } from "./api.js";
 
 const OPENING_KEY = "cinematic_opening_played";
 const HARVEST_KEY = "cinematic_first_harvest_done";
@@ -50,36 +50,41 @@ function removeAfter(el, ms, onDone) {
   }, ms);
 }
 
-// ===== 开场动画：黑屏 → 标题逐字 → 引入文字 → 形象选择 → 开始游戏按钮 =====
-// 播放标记存 localStorage，播放过（含中途跳过）不再播；点击任意处直接跳过。
-// 形象选择（任务二）：开始游戏前二选一（short/long），结果随首次存档写入 appearance；
-// 游戏中途不可更换，选择结果同步到渲染（hairOf.player）。
+// ===== 开场画面（任务二重做）：村庄地图全景缓慢平移（复用主渲染）为背景，
+// 标题"望丰村"逐字浮现 + 副标题，下方"新村民登记"卡片（名字 + 形象二选一 +
+// 开始新生活按钮）。播放标记与 localStorage 逻辑不变；点击背景直接跳过。
 export function maybePlayOpening() {
   if (openingEl || localStorage.getItem(OPENING_KEY) === "1") return;
   localStorage.setItem(OPENING_KEY, "1");
 
   const overlay = document.createElement("div");
-  overlay.className = "cin-overlay";
+  overlay.className = "cin-overlay cin-overlay-panorama";
   const title = "望丰村";
   overlay.innerHTML = `
     <div class="cin-opening">
       <div class="cin-title">${[...title].map((ch, i) =>
         `<span class="cin-letter" style="animation-delay:${0.3 + i * 0.45}s">${escHtml(ch)}</span>`).join("")}</div>
-      <p class="cin-intro">青山与河流之间，两百年风调雨顺——<br>如今，轮到你接过那片荒芜的田地了。</p>
-      <div class="cin-appearance">
-        <p class="cin-appearance-tip">选择你的形象（进入后不可更换）</p>
-        <div class="cin-appearance-cards">
+      <p class="cin-subtitle">—— 青山与河流之间，盼望丰收的村庄 ——</p>
+      <div class="cin-register">
+        <p class="cin-register-title">新村民登记</p>
+        <div class="cin-form-row">
+          <label for="cin-name-input">你的名字</label>
+          <input id="cin-name-input" type="text" maxlength="8" placeholder="2~8 个字，留空则叫「新农夫」" autocomplete="off">
+        </div>
+        <p class="cin-name-error" hidden></p>
+        <div class="cin-appearance-cards cin-appearance-small">
           <button type="button" class="cin-appearance-card selected" data-appearance="short">
-            <span class="cin-portrait" style="${portraitStyle("shorthair", 96)}"></span>
+            <span class="cin-portrait" style="${portraitStyle("shorthair", 64)}"></span>
             <span class="cin-appearance-name">短发少年</span>
           </button>
           <button type="button" class="cin-appearance-card" data-appearance="long">
-            <span class="cin-portrait" style="${portraitStyle("longhair", 96)}"></span>
+            <span class="cin-portrait" style="${portraitStyle("longhair", 64)}"></span>
             <span class="cin-appearance-name">长发姑娘</span>
           </button>
         </div>
+        <button type="button" class="cin-btn cin-btn-start">开始新生活</button>
       </div>
-      <button type="button" class="cin-btn">开始游戏</button>
+      <p class="cin-skip-hint">点击背景任意处跳过</p>
     </div>`;
   document.body.appendChild(overlay);
   openingEl = overlay;
@@ -102,15 +107,51 @@ export function maybePlayOpening() {
     removeAfter(overlay, 700, () => { openingEl = null; });
   };
 
-  const startBtn = overlay.querySelector(".cin-btn");
+  // 名字校验：去首尾空格后 2~8 字符；为空默认"新农夫"；非法字符提示
+  const nameInput = overlay.querySelector("#cin-name-input");
+  const errEl = overlay.querySelector(".cin-name-error");
+  nameInput.addEventListener("click", (e) => e.stopPropagation());
+  nameInput.addEventListener("keydown", (e) => e.stopPropagation());
+  const readName = () => {
+    const name = nameInput.value.trim();
+    if (!name) return { name: "新农夫" }; // 为空默认
+    if (name.length < 2 || /[<>\"'\\\\/|?*\x00-\x1f]/.test(name)) {
+      errEl.textContent = "名字限 2~8 个字，且不含 < > \\ / 等非法字符";
+      errEl.hidden = false;
+      return null;
+    }
+    errEl.hidden = true;
+    return { name };
+  };
+  nameInput.addEventListener("input", () => { errEl.hidden = true; });
+
+  const startBtn = overlay.querySelector(".cin-btn-start");
   startBtn.addEventListener("click", (e) => {
-    e.stopPropagation(); // 只走按钮逻辑（含形象写入），不当作跳过
-    saveAppearance(appearance).then(() => {
-      ASSET_MAP.hairOf.player = appearance === "long" ? "longhair" : "shorthair";
-    }).catch(() => { /* 写入失败不影响进入：首次存档请求会再携带 */ })
-      .finally(finish);
+    e.stopPropagation(); // 只走登记逻辑，不当作跳过
+    const parsed = readName();
+    if (!parsed) return; // 非法名字：提示后停留
+    const jobs = [
+      saveAppearance(appearance).then(() => {
+        ASSET_MAP.hairOf.player = appearance === "long" ? "longhair" : "shorthair";
+      }).catch(() => { /* 写入失败不影响进入：首次存档请求会再携带 */ }),
+      savePlayerName(parsed.name).then(() => {
+        // 即时同步 HUD/面板显示（applySave 已在登录时跑过）
+        window.dispatchEvent(new CustomEvent("playername:set", { detail: parsed.name }));
+      }).catch(() => { /* 同上，后端缺省兜底"新农夫" */ }),
+    ];
+    Promise.all(jobs).finally(finish);
   });
-  overlay.addEventListener("click", finish); // 任意点击跳过
+  overlay.addEventListener("click", finish); // 点击背景任意处跳过（默认形象/名字兜底）
+}
+
+// ===== 开场全景镜头（任务二）：村庄地图自商店缓慢横移至花园并循环（约 24 秒一趟） =====
+// 由 main.js 主循环在开场播放期间调用，配合 setPanorama(true) 隐藏玩家。
+const VILLAGE_PAN_RANGE = 320; // 地图宽 1280 - 视口 960
+const VILLAGE_PAN_Y = 300;     // 镜头固定纵带（覆盖商店→广场→花园）
+export function panoramaCamera(now) {
+  const t = (now / 12000) % 2; // 12 秒单向
+  const x = t < 1 ? t * VILLAGE_PAN_RANGE : (2 - t) * VILLAGE_PAN_RANGE;
+  return { x, y: VILLAGE_PAN_Y };
 }
 
 // ===== 好感升档演出：屏幕下方剧情条（立绘 + 逐字台词 + 好感条滑档），约 2.5s 收起 =====

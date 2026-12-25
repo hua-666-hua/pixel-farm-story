@@ -26,6 +26,8 @@ class Save(Base):
     tutorial_done = Column(Boolean, nullable=False, default=False)
     # 玩家形象（任务二）：short=短发少年 / long=长发姑娘；仅影响渲染与称呼，不影响数值
     appearance = Column(String(8), nullable=False, default="short")
+    # 玩家名字（任务二）：开场登记时填写；NULL 时前端按"新农夫"显示
+    player_name = Column(String(32), nullable=True, default=None)
     player_map = Column(String(16), nullable=False, default="farm")
     player_x = Column(Integer, nullable=False, default=200)
     player_y = Column(Integer, nullable=False, default=150)

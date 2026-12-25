@@ -9,6 +9,12 @@ import { currentSeason } from "./season.js"; // 任务三：换季色调 + 冬�
 
 export const camera = { x: 0, y: 0 };
 
+// ===== 全景模式（任务二）：开场画面背景渲染村庄地图，隐藏玩家 =====
+let panoramaMode = false;
+export function setPanorama(mode) {
+  panoramaMode = !!mode;
+}
+
 export function updateCamera(map) {
   const mapW = map.w * TILE;
   const mapH = map.h * TILE;
@@ -95,7 +101,7 @@ export function draw(ctx, map, night) {
   drawFarmDeco(ctx, map);
   drawNPCs(ctx, map);
   drawTrees(ctx, map, true); // 树层（人物脚下方的一半：树画在人物之后）
-  drawPlayer(ctx);
+  if (!panoramaMode) drawPlayer(ctx); // 全景模式（开场画面）不画玩家
   drawTrees(ctx, map, false); // 树层（人物脚上方的一半：树冠遮挡人物）
   drawGroveHints(ctx, map);
   drawSeasonTint(ctx); // 任务三：换季全屏色调罩（夜晚遮罩之下）

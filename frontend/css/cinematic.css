@@ -18,9 +18,105 @@
   pointer-events: none;
 }
 
+/* ---- 全景开场（任务二）：半透明暗角，露出村庄地图全景背景 ---- */
+.cin-overlay-panorama {
+  background: linear-gradient(180deg, rgba(10, 12, 18, 0.30), rgba(10, 12, 18, 0.55));
+}
+.cin-overlay-panorama .cin-title {
+  font-size: 54px;
+  letter-spacing: 14px;
+  text-indent: 14px;
+}
+.cin-overlay-panorama .cin-letter {
+  animation-duration: 0.5s;
+}
+
 .cin-opening {
   text-align: center;
   color: #e8dcc0;
+}
+
+/* 副标题（任务二） */
+.cin-subtitle {
+  margin: 8px 0 18px;
+  font-size: 15px;
+  letter-spacing: 4px;
+  color: #d8cfae;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  opacity: 0;
+  animation: cin-fade-in 1.2s ease 1.6s forwards;
+}
+
+/* 新村民登记卡片（任务二） */
+.cin-register {
+  width: 340px;
+  margin: 0 auto;
+  padding: 18px 22px 20px;
+  background: rgba(18, 22, 30, 0.88);
+  border: 1px solid #5a4726;
+  border-radius: 10px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  animation: cin-fade-in 1s ease 2s forwards;
+}
+.cin-register-title {
+  margin: 0 0 14px;
+  font-size: 16px;
+  letter-spacing: 4px;
+  color: #ffd75e;
+}
+.cin-form-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.cin-form-row label {
+  flex: none;
+  font-size: 13px;
+  color: #b9ad8f;
+}
+.cin-form-row input {
+  flex: 1;
+  padding: 8px 10px;
+  font-size: 14px;
+  color: #f0e6c8;
+  background: rgba(30, 36, 48, 0.9);
+  border: 1px solid #5a4726;
+  border-radius: 4px;
+  outline: none;
+}
+.cin-form-row input:focus {
+  border-color: #ffd75e;
+}
+.cin-name-error {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: #ff7a7a;
+  text-align: left;
+}
+.cin-appearance-small {
+  margin: 10px 0 14px;
+}
+.cin-appearance-small .cin-appearance-card {
+  flex-direction: row;
+  gap: 8px;
+  padding: 8px 12px;
+}
+.cin-appearance-small .cin-appearance-name {
+  font-size: 12px;
+}
+.cin-btn-start {
+  opacity: 1;
+  animation: none;
+  width: 100%;
+}
+.cin-skip-hint {
+  margin-top: 14px;
+  font-size: 12px;
+  color: rgba(216, 207, 174, 0.6);
+  opacity: 0;
+  animation: cin-fade-in 1s ease 3s forwards;
 }
 
 /* 标题逐字浮现（开场 + 横幅共用样式） */

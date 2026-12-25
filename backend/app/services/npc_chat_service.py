@@ -127,6 +127,8 @@ def _build_system_prompt(cfg: dict, npc: dict, save, memories: list) -> str:
     points = save.favor.get(npc["npc_id"], 0)
     # 任务二：玩家外观注入（按 appearance 换算），称呼自然贴合，不新增工具
     look = "长发姑娘" if (getattr(save, "appearance", "short") or "short") == "long" else "短发少年"
+    # 任务二：玩家名字注入，与外观/季节/恋人注入在同一系统提示组装处
+    player_name = getattr(save, "player_name", None) or "新农夫"
     # 任务三：当前季节由天数换算（纯展示层语境，玩法不受季节限制）
     season_cfg = cfg.get("season") or {}
     season_names = season_cfg.get("names") or ["春", "夏", "秋", "冬"]
@@ -143,6 +145,7 @@ def _build_system_prompt(cfg: dict, npc: dict, save, memories: list) -> str:
         f"\n游戏当前状态（供你自然引用，不要罗列报数）：\n"
         f"- 今天是第 {save.day} 天，时段：{'白天' if save.period == 'day' else '夜晚'}，当前季节：{season}\n"
         f"- 玩家外观：{look}（按形象自然称呼，不要反复提及外观）\n"
+        f"- 玩家名字：{player_name}（对话中自然地用名字或符合人设的称呼，不要每句都复读名字）\n"
         f"- 玩家金币：{save.gold}\n"
         f"- 玩家与你的好感度：{points}\n"
         f"- 玩家农场概况：已开垦 {farm['tilled']} 块地（种植中 {sum(farm['crop_counts'].values())} 块：{crops}），"

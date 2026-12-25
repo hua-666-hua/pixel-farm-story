@@ -80,6 +80,11 @@ export function setGold(gold) {
   $("hud-gold").textContent = `金币 ${gold}`;
 }
 
+// 玩家名字（任务二）：HUD 显示（旧档无字段按"新农夫"）
+export function setPlayerName(name) {
+  $("hud-name").textContent = name || "新农夫";
+}
+
 // 夜晚停留超 20 秒的困意提示（睡觉后隐藏）
 export function setSleepyHint(visible) {
   $("hud-sleepy").hidden = !visible;
@@ -588,6 +593,7 @@ export function renderChatPanel(npc, ctx) {  // 重绘时保留输入草稿与�
         <div id="chat-avatar" class="chat-avatar" style="background:${npc.color}">${escHtml(npc.name[0])}</div>
         <div class="chat-npc-name">${escHtml(npc.name)}</div>
         <div class="chat-npc-role">${escHtml(npc.role)}</div>
+        <div class="chat-npc-role">我 · ${escHtml(ctx.playerName || "新农夫")}</div>
         <div class="chat-favor-name">好感等级：${escHtml(favor.level_name)}</div>
         <div class="chat-bar"><div class="chat-bar-fill" style="width:${pct}%"></div></div>
         <div class="chat-favor-num">好感 ${favorSub}</div>

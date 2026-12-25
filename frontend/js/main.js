@@ -4,11 +4,11 @@ import { getToken, getSave, savePlayerPos, clearToken, gameSleep,
          deliverTask, upgradeTool, npcChat } from "./api.js";
 import { TILE, getMap, entryPos, HOUSE_DOOR } from "./world.js";
 import { player, setPos, update as updatePlayer } from "./player.js";
-import { updateCamera, draw } from "./render.js";
+import { updateCamera, draw, setPanorama, camera } from "./render.js";
 import { initInput, consumePressed, clearPressed } from "./input.js";
 import { initUI, showLogin, showGame, updateHud, setPeriod, setDay,
          showSleepModal, isModalOpen, showDayTransition, toast,
-         setGold, setSleepyHint, openPanel, closePanel, refreshPanel,
+         setGold, setPlayerName, setSleepyHint, openPanel, closePanel, refreshPanel,
          renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal,
          renderBackpackPanel, renderChatPanel, renderGiftPanel,
          showFaintOverlay, hideFaintOverlay, spawnFadeIn, initDayDial, updateDayDial } from "./ui.js";
@@ -16,7 +16,7 @@ import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool
          tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js";
 import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs, setNpcFavor, setNpcFavorOne } from "./npc.js";
 import { grove, setGroveFromSave, groveActionKind, tryGroveAction } from "./grove.js";
-import { maybePlayOpening, cinematicActive, playLevelUpCinematic } from "./cinematic.js";
+import { maybePlayOpening, cinematicActive, playLevelUpCinematic, panoramaCamera } from "./cinematic.js";
 import { updateSeason } from "./season.js"; // 任务三：季节由天数推导（纯展示）
 import { loadSprites, ASSET_MAP } from "./assets.js";
 
@@ -33,7 +33,7 @@ const world = {
   npcNames: {},    // npc_id -> 显示名
   giftIds: [],     // M26 可送礼物品集合（农产品+采集物，树种除外）
 };
-const state = { gold: 0, tasks: [], shopMode: "buy" };
+const state = { gold: 0, tasks: [], shopMode: "buy", playerName: "新农夫" };
 
 async function loadWorldConfig() {
   world.cfg = await getWorldConfig();
@@ -102,9 +102,21 @@ function loop(now) {
     updateNpcs(dt, clock.period); // NPC 踱步/夜晚归所
     updateDayDial(clock.elapsed, clock.period === "night"); // 昼夜转盘传值（重绘节流在 ui 层）
   }
-  const map = getMap(player.map);
-  updateCamera(map);
-  draw(ctx, map, clock.period === "night");
+  // 任务二：开场播放期间渲染村庄地图全景（镜头自商店横移至花园循环），隐藏玩家、强制白天光照
+  let map;
+  if (cinematicActive()) {
+    setPanorama(true);
+    const p = panoramaCamera(now);
+    camera.x = p.x;
+    camera.y = p.y;
+    draw(ctx, getMap("village"), false);
+    map = getMap(player.map);
+  } else {
+    setPanorama(false);
+    map = getMap(player.map);
+    updateCamera(map);
+    draw(ctx, map, clock.period === "night");
+  }
 
   if (isModalOpen()) {
     if (consumePressed("Escape")) closePanel(); // Esc 关闭面板
@@ -391,6 +403,7 @@ function renderChatView() {
     history: chat.logs[chat.npcId] || [],
     sending: chat.sending,
     extraLabel: npc.extraLabel,
+    playerName: state.playerName, // 任务二：对话面板显示玩家名
     onSend: (text) => sendChat(text),
     onOpenGift() { chat.view = "gift"; renderChatView(); },
     onOpenExtra() { openExtraPanel(npc); },
@@ -500,6 +513,9 @@ function openSmithPanel() {
 function applySave(save) {
   state.gold = save.gold;
   setGold(save.gold);
+  // 任务二：玩家名字（旧档无字段按"新农夫"）
+  state.playerName = save.player_name || "新农夫";
+  setPlayerName(state.playerName);
   // 任务二：按存档 appearance 换头发条带（双层结构不变，仅换头发层；旧存档缺省 short）
   ASSET_MAP.hairOf.player = save.appearance === "long" ? "longhair" : "shorthair";
   setTilesFromSave(save.maps);
@@ -580,6 +596,12 @@ window.addEventListener("auth:unauthorized", () => {
   running = false;
   clearToken();
   showLogin("登录已过期，请重新登录");
+});
+
+// 任务二：开场登记写入名字后即时刷新 HUD/面板显示
+window.addEventListener("playername:set", (e) => {
+  state.playerName = e.detail || "新农夫";
+  setPlayerName(state.playerName);
 });
 
 window.addEventListener("auth:logout", () => {

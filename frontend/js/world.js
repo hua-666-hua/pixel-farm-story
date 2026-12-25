@@ -17,6 +17,7 @@ export const T = {
   GARDEN: 9,  // 花园
   SIGN: 10,   // 路牌
   TREE: 11,   // 树（广场老槐树/花园点缀，solid）
+  FENCE: 12,  // 木栅栏（农田边界，solid）
 };
 
 // 色值表（纯色块阶段）；solid=不可通行
@@ -35,6 +36,7 @@ export const TILE_INFO = {
   [T.GARDEN]: { name: "花园",   color: "#b6e3a1", solid: false, image: null },
   [T.SIGN]:   { name: "路牌",   color: "#6b4a2f", solid: true,  image: null },
   [T.TREE]:   { name: "树",     color: "#3e7d3e", solid: true,  image: null },
+  [T.FENCE]:  { name: "栅栏",   color: "#8a6a45", solid: true,  image: null },
 };
 
 export function isSolid(t) {
@@ -53,15 +55,21 @@ function rect(grid, x1, y1, x2, y2, t) {
   }
 }
 
-// ===== 农场（40×30）：西侧小河、农田区（与后端 farm_area 2..17×2..9 对齐）、农舍、南边路牌 =====
+// ===== 农场（40×30）：西侧小河、农田区（与后端 farm_area 2..17×2..9 对齐，木栅栏围边）、农舍、南边路牌 =====
 function buildFarm() {
   const g = makeGrid(40, 30, T.GRASS);
   rect(g, 0, 0, 1, 29, T.WATER);          // 西侧小河
   rect(g, 2, 2, 17, 9, T.FIELD);          // 农田区（可开垦范围与后端一致）
   rect(g, 30, 4, 33, 7, T.HOUSE);         // 农舍（内有床，后续睡觉用）
-  rect(g, 2, 10, 34, 10, T.ROAD);         // 横向小路
+  rect(g, 2, 11, 34, 11, T.ROAD);         // 横向小路（南移一行，为农田南栅栏腾位）
   rect(g, 20, 11, 20, 29, T.ROAD);        // 纵向小路通向南边路牌
-  rect(g, 18, 5, 19, 5, T.DIRT);          // 泥土点缀
+  // 农田木栅栏：北/西/东三边 + 南边（南段正对主路留 3 格入口缺口 cols 8..10）
+  rect(g, 1, 1, 18, 1, T.FENCE);
+  rect(g, 1, 2, 1, 10, T.FENCE);
+  rect(g, 18, 2, 18, 10, T.FENCE);
+  rect(g, 1, 10, 7, 10, T.FENCE);
+  rect(g, 11, 10, 18, 10, T.FENCE);
+  rect(g, 19, 5, 19, 5, T.DIRT);          // 泥土点缀（原 (18,5)-(19,5)，东栅栏占位后保留东侧）
   rect(g, 22, 14, 23, 15, T.DIRT);
   rect(g, 10, 14, 11, 15, T.DIRT);
   g[29][20] = T.SIGN;                     // 南边路牌 → 村庄

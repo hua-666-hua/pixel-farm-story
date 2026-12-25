@@ -83,13 +83,31 @@ export function draw(ctx, map, night) {
       }
 
       const key = GROUND_KEYS[t];
-      if (key) {
+      if (t === T.FENCE) {
+        // 农田木栅栏（tileset 无围栏素材，木色自绘）：草地底 + 横杆竖桩
+        drawEntry(ctx, ASSET_MAP.tiles.grass, px, py, TILE, TILE);
+        drawFence(ctx, px, py);
+      } else if (key) {
         if (t === T.DIRT) {
           drawNaturalDirt(ctx, map, col, row, px, py);
         } else {
           drawEntry(ctx, ASSET_MAP.tiles[key], px, py, TILE, TILE);
         }
         if (t === T.GARDEN) drawGardenFlower(ctx, col, row, px, py);
+        // 农田区地皮辨识（栅栏内部）：偏棕罩色 + 稀疏土点；
+        // 已开垦/浇水/种植的叠层在农场层后画，不受影响
+        if (map.name === "farm" && inFarmArea(col, row)) {
+          ctx.fillStyle = "rgba(150, 104, 48, 0.24)";
+          ctx.fillRect(px, py, TILE, TILE);
+          ctx.fillStyle = "rgba(112, 78, 38, 0.4)";
+          if ((col * 7 + row * 13) % 2 === 0) {
+            ctx.fillRect(px + 5 + ((col * 5 + row * 3) % 16), py + 7 + ((col * 3 + row * 7) % 16), 4, 3);
+          }
+          if ((col * 11 + row * 5) % 3 !== 1) {
+            ctx.fillRect(px + 20 - ((row * 5 + col) % 14), py + 22 - ((col * 7) % 14), 3, 2);
+            ctx.fillRect(px + 12 + ((row * 9 + col * 3) % 10), py + 12 + ((col * 5 + row) % 10), 2, 2);
+          }
+        }
       } else if (t === T.SIGN) {
         // 路牌：木箱贴图底边对齐格底（失败保持底色）
         drawEntry(ctx, ASSET_MAP.props.sign, px, py + TILE - 48, 32, 48);
@@ -458,6 +476,28 @@ function drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow) {
       }
     }
   }
+}
+
+// 农田木栅栏（tileset 无围栏素材）：两道横杆 + 两根竖桩，木色系自绘；
+// 横杆每格满宽绘制，相邻栅栏格自然连成一线
+function drawFence(ctx, px, py) {
+  ctx.fillStyle = "#6e4f2f"; // 横杆阴影底
+  ctx.fillRect(px + 1, py + 9, TILE - 2, 6);
+  ctx.fillStyle = "#a97c50";
+  ctx.fillRect(px + 1, py + 9, TILE - 2, 4);
+  ctx.fillStyle = "#6e4f2f";
+  ctx.fillRect(px + 1, py + 19, TILE - 2, 6);
+  ctx.fillStyle = "#a97c50";
+  ctx.fillRect(px + 1, py + 19, TILE - 2, 4);
+  ctx.fillStyle = "#8a6a45"; // 竖桩
+  ctx.fillRect(px + 5, py + 5, 6, 24);
+  ctx.fillRect(px + 21, py + 5, 6, 24);
+  ctx.fillStyle = "#c9a06a"; // 桩顶亮面
+  ctx.fillRect(px + 5, py + 5, 6, 3);
+  ctx.fillRect(px + 21, py + 5, 6, 3);
+  ctx.fillStyle = "#5a4026"; // 桩底阴影
+  ctx.fillRect(px + 5, py + 26, 6, 3);
+  ctx.fillRect(px + 21, py + 26, 6, 3);
 }
 
 // locked 格点缀：按格子坐标确定性散布杂草/石子（约 1/3 格有点缀，不闪动）

@@ -296,6 +296,117 @@
 .cin-banner.cin-out {
   opacity: 0;
 }
+.cin-banner.cin-show .cin-achievement-card {
+  transform: scale(1);
+}
+
+/* ---- 成就达成横幅（任务三） ---- */
+.cin-achievement-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  background: rgba(18, 22, 30, 0.94);
+  border: 1px solid #ffd75e;
+  border-radius: 10px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55), 0 0 18px rgba(255, 215, 94, 0.25);
+  transform: scale(0.85);
+  transition: transform 0.35s ease;
+}
+.cin-achievement-badge {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe89a, #ffd75e 45%, #b8860b);
+  color: #3a2c14;
+  font-size: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 14px rgba(255, 215, 94, 0.6);
+}
+.cin-achievement-main {
+  text-align: left;
+}
+.cin-achievement-tip {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: #b9ad8f;
+}
+.cin-achievement-name {
+  margin: 4px 0;
+  font-size: 18px;
+  color: #ffd75e;
+}
+.cin-achievement-desc {
+  margin: 0;
+  font-size: 12px;
+  color: #e8dcc0;
+}
+
+/* ---- 成就图鉴网格（任务三） ---- */
+.ach-progress {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #b9ad8f;
+}
+.ach-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.ach-cell {
+  padding: 10px 12px;
+  border: 1px solid #5a4726;
+  border-radius: 6px;
+  background: rgba(28, 34, 46, 0.6);
+  min-height: 74px;
+}
+.ach-cell.locked {
+  opacity: 0.55;
+  filter: grayscale(1);
+}
+.ach-cell-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ach-badge {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe89a, #ffd75e 45%, #b8860b);
+  color: #3a2c14;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ach-cell.locked .ach-badge {
+  background: #3a4152;
+  color: #6a7286;
+}
+.ach-name {
+  font-size: 13px;
+  color: #ffd75e;
+}
+.ach-cell.locked .ach-name {
+  color: #8f96a8;
+}
+.ach-desc {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #c9bfa4;
+}
+.ach-date {
+  margin: 4px 0 0;
+  font-size: 10px;
+  color: #8f866f;
+}
 .cin-banner .cin-letter {
   text-shadow: 0 0 18px rgba(232, 182, 76, 0.75), 0 2px 0 #3a2c14;
 }

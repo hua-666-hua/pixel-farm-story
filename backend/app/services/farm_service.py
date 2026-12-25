@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from .save_service import load_world_config
-from . import grove_service
+from . import achievements_service, grove_service
 
 # 白天末段提前量：距一天结束不足 5 秒即视为"白天末段"，允许睡觉（spec M3/M4）
 SLEEP_GRACE_SECONDS = 5
@@ -72,8 +72,9 @@ def till(db: Session, save, x: int, y: int) -> dict:
         # 已是 tilled / 有作物的瓦片跳过（3×3 模式下静默忽略）
     if not changed:
         raise HTTPException(status_code=409, detail="地块不可开垦（已开垦或已有作物）")
+    new = achievements_service.evaluate(save, cfg, extra={"first_till"})  # 开垦结算
     _commit(db, save, maps)
-    return {"tiles": changed, "inventory": save.inventory}
+    return {"tiles": changed, "inventory": save.inventory, "newly_unlocked": new}
 
 
 def plant(db: Session, save, x: int, y: int, seed_id: str) -> dict:
@@ -149,8 +150,10 @@ def harvest(db: Session, save, x: int, y: int) -> dict:
     tile["x"] = x
     tile["y"] = y
     tile["state"] = "tilled"  # 收获后地块回到耕地
+    new = achievements_service.evaluate(
+        save, load_world_config(), extra={"first_harvest"})  # 收获结算
     _commit(db, save, maps)
-    return {"tiles": [tile], "inventory": save.inventory}
+    return {"tiles": [tile], "inventory": save.inventory, "newly_unlocked": new}
 
 
 def sleep(db: Session, save, elapsed_seconds: int, faint: bool = False) -> dict:
@@ -201,8 +204,10 @@ def sleep(db: Session, save, elapsed_seconds: int, faint: bool = False) -> dict:
     if faint:  # 晕倒罚金：扣 20 金，不足扣到 0
         penalty_gold = min(penalty_cfg, save.gold)
         save.gold = max(0, save.gold - penalty_cfg)
+    new_achv = achievements_service.evaluate(save, cfg)  # 过天结算：金币/好感/过冬/全作物
     db.commit()  # 睡觉结算即强制存档（D1）
     resp = {"day": save.day, "period": save.period, "maps": save.maps}
+    resp["newly_unlocked"] = new_achv
     if faint:
         resp["faint"] = True
         resp["penalty_gold"] = penalty_gold

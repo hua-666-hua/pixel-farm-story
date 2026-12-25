@@ -113,6 +113,7 @@
   "inventory": [{"item_id": "radish_seed", "count": 10}],
   "favor": {"pi_ye": 0, "lao_liu": 0, "ke_lin": 0, "ai_yi": 0},
   "tasks": [],
+  "achievements": [],
   "maps": {
     "farm": {"tiles": []},
     "village": {"tiles": []}
@@ -121,6 +122,8 @@
 ```
 
 > `tiles` 采用稀疏存储：仅记录状态与默认值不同的地块，未出现的瓦片一律视为 `locked`（未开垦荒地）。瓦片对象示例：`{"x": 3, "y": 4, "state": "tilled", "crop": "radish", "stage": 1, "watered": true, "mature": false, "planted_day": 3}`。可选字段 `idle_days`：已开垦无作物的地块未播种累计天数（缺省 0，旧存档兼容），睡觉结算 +1，达到 3 退回 `locked` 并清除；播种清零、有作物不累计。
+
+> `achievements`（任务三）：已达成成就数组 `[{"id": "first_till", "day": 3}]`（day = 达成时的游戏天数），旧存档无字段按 `[]` 兼容。世界配置 `achievements` 数组（id/名称/描述，首批 12 个）为图鉴数据源。以下结算点响应均附带 `newly_unlocked`（本次新达成的成就 `[{id, name, desc, day}]`，无新达成时为 `[]`，写入幂等）：`POST /api/farm/till`、`POST /api/farm/harvest`、`POST /api/game/sleep`、`POST /api/shop/sell`、`POST /api/tasks/{id}/deliver`、`POST /api/grove/plant`、`POST /api/grove/pickup`（拾取矿石）、`POST /api/npc/chat`（告白成功）。
 
 ### 2.2 写入存档
 

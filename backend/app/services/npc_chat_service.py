@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..core.config import Config
 from ..db.models import ChatSession
-from . import memory_service, task_service
+from . import achievements_service, memory_service, task_service
 from .knowledge_service import search_lore
 from .save_service import load_world_config
 
@@ -237,9 +237,12 @@ def _do_confess(save, npc: dict, cfg: dict, actions: list) -> dict:
         memory_service.set_lover(save.user_id, npc["npc_id"], True)
         print(f"[告白] user={save.user_id} npc={npc['npc_id']} 成功（好感 {points}）", flush=True)
         actions.append({"type": "lover", "summary": "你们成为恋人了"})
-        return {"success": True,
-                "message": f"告白成功！你们成为恋人了（好感 {points} ≥ 挚友线 "
-                           f"{best['threshold']}）。请真诚地接受玩家的心意。"}
+        result = {"success": True,
+                  "message": f"告白成功！你们成为恋人了（好感 {points} ≥ 挚友线 "
+                             f"{best['threshold']}）。请真诚地接受玩家的心意。"}
+        # 任务三：告白成功结算 → "有情人"成就（由 chat() 响应带回并提交）
+        result["newly_unlocked"] = achievements_service.evaluate(save, cfg, extra={"lover"})
+        return result
     return {"success": False,
             "error": f"好感度不足（当前 {points}，成为恋人需要达到「{best['name']}」"
                      f"{best['threshold']}）。请委婉真诚地拒绝玩家的告白，"
@@ -321,6 +324,7 @@ def chat(db: Session, save, session: ChatSession, npc: dict,
     cfg = load_world_config()
     actions: list = []
     favor_delta = 0
+    newly_unlocked: list = []  # 任务三：告白成功等结算点成就
 
     # 送礼预处理（api.md 送礼通道：确定性执行，LLM 只生成回应文本）
     if gift_item_id:
@@ -360,6 +364,8 @@ def chat(db: Session, save, session: ChatSession, npc: dict,
     confess_note = ""
     if CONFESSION_RE.search(user_message) and "不喜欢" not in user_message:
         result = _do_confess(save, npc, cfg, actions)
+        if result.get("newly_unlocked"):
+            newly_unlocked.extend(result["newly_unlocked"])
         confess_note = _confess_note(result)
         print(f"[告白预检] user={save.user_id} npc={npc['npc_id']} result={result}", flush=True)
 
@@ -440,6 +446,9 @@ def chat(db: Session, save, session: ChatSession, npc: dict,
         # M13：降级时无会话副作用（送礼等确定性副作用已在此之前持久化）
         history = _trim_history(history + [{"role": "assistant", "content": reply}])
         session.messages = history  # 重新赋值触发变更检测
+    if newly_unlocked:
+        db.commit()  # 成就写入存档（告白成功结算）
+    elif not fallback:
         db.commit()
 
     points = save.favor.get(npc["npc_id"], 0)
@@ -447,6 +456,7 @@ def chat(db: Session, save, session: ChatSession, npc: dict,
         "reply": reply,
         "fallback": fallback,
         "gold": save.gold,  # 里程碑金币已含在内，前端同步 HUD
+        "newly_unlocked": newly_unlocked,
         "favor": {"points": points, "delta": favor_delta,
                   **_level_of(cfg, points)},
         "actions": actions,

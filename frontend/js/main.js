@@ -11,12 +11,14 @@ import { initUI, showLogin, showGame, updateHud, setPeriod, setDay,
          setGold, setPlayerName, setSleepyHint, openPanel, closePanel, refreshPanel,
          renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal,
          renderBackpackPanel, renderChatPanel, renderGiftPanel,
+         renderAchievementsPanel,
          showFaintOverlay, hideFaintOverlay, spawnFadeIn, initDayDial, updateDayDial } from "./ui.js";
 import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
          tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js";
 import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs, setNpcFavor, setNpcFavorOne } from "./npc.js";
 import { grove, setGroveFromSave, groveActionKind, tryGroveAction } from "./grove.js";
-import { maybePlayOpening, cinematicActive, playLevelUpCinematic, panoramaCamera } from "./cinematic.js";
+import { maybePlayOpening, cinematicActive, playLevelUpCinematic, panoramaCamera,
+         playAchievementQueue } from "./cinematic.js";
 import { updateSeason } from "./season.js"; // 任务三：季节由天数推导（纯展示）
 import { loadSprites, ASSET_MAP } from "./assets.js";
 
@@ -33,7 +35,8 @@ const world = {
   npcNames: {},    // npc_id -> 显示名
   giftIds: [],     // M26 可送礼物品集合（农产品+采集物，树种除外）
 };
-const state = { gold: 0, tasks: [], shopMode: "buy", playerName: "新农夫" };
+const state = { gold: 0, tasks: [], shopMode: "buy", playerName: "新农夫",
+                achievements: [] };
 
 async function loadWorldConfig() {
   world.cfg = await getWorldConfig();
@@ -233,6 +236,7 @@ async function doFaint() {
 
 // 过天结算收尾：时钟复位 → 黑屏"第 X 天" → 刷新存档
 function finishDayTransition(resp) {
+  handleNewlyUnlocked(resp.newly_unlocked); // 任务三：过天结算成就（金币/好感/过冬/全作物）
   clock.elapsed = 0;
   clock.nightSeconds = 0;
   clock.period = "day";
@@ -282,7 +286,9 @@ function renderShop() {
     },
     async onSell(itemId) {
       try {
-        applyGoldInventory(await shopSell(itemId, 1));
+        const resp = await shopSell(itemId, 1);
+        applyGoldInventory(resp);
+        handleNewlyUnlocked(resp.newly_unlocked); // 任务三：卖出金币类成就
         toast(`出售成功`);
         refreshPanel();
       } catch (e) {
@@ -329,6 +335,7 @@ function taskCtx() {
       try {
         const resp = await deliverTask(taskId);
         applyGoldInventory(resp);
+        handleNewlyUnlocked(resp.newly_unlocked); // 任务三：首个任务成就
         const npc = task ? world.npcNames[task.npc_id] || "村民" : "村民";
         const gold = task ? task.reward_gold : "";
         const favor = task ? task.reward_favor : "";
@@ -440,6 +447,7 @@ async function sendChat(text, giftItemId = null) {
       state.gold = resp.gold;
       setGold(resp.gold); // 里程碑金币到账即时刷新 HUD
     }
+    handleNewlyUnlocked(resp.newly_unlocked); // 任务三：告白成功成就
     if ((resp.actions || []).some((a) => a.type === "task_accepted")) {
       try { await fetchTasks(); } catch { /* 任务状态下次打开面板再取 */ }
     }
@@ -516,6 +524,8 @@ function applySave(save) {
   // 任务二：玩家名字（旧档无字段按"新农夫"）
   state.playerName = save.player_name || "新农夫";
   setPlayerName(state.playerName);
+  // 任务三：已达成成就 [{id, day}]（图鉴数据源）
+  state.achievements = save.achievements || [];
   // 任务二：按存档 appearance 换头发条带（双层结构不变，仅换头发层；旧存档缺省 short）
   ASSET_MAP.hairOf.player = save.appearance === "long" ? "longhair" : "shorthair";
   setTilesFromSave(save.maps);
@@ -604,6 +614,28 @@ window.addEventListener("playername:set", (e) => {
   setPlayerName(state.playerName);
 });
 
+// ===== 成就（任务三）：达成动画 + 图鉴面板 =====
+// 各结算点响应携带 newly_unlocked；farm/grove 侧通过 achv:unlocked 事件汇入
+function handleNewlyUnlocked(list) {
+  if (!Array.isArray(list) || !list.length) return;
+  for (const a of list) {
+    if (!state.achievements.some((x) => x.id === a.id)) {
+      state.achievements.push({ id: a.id, day: a.day });
+    }
+  }
+  playAchievementQueue(list);
+}
+
+window.addEventListener("achv:unlocked", (e) => handleNewlyUnlocked(e.detail));
+
+function openAchievements() {
+  openPanel("成就图鉴", () => {
+    const done = {};
+    for (const a of state.achievements) done[a.id] = a.day;
+    renderAchievementsPanel((world.cfg && world.cfg.achievements) || [], done);
+  });
+}
+
 window.addEventListener("auth:logout", () => {
   running = false;
   showLogin();
@@ -611,6 +643,8 @@ window.addEventListener("auth:logout", () => {
 
 // ===== 启动 =====
 initUI(HOTBAR);
+document.getElementById("btn-achievements")
+  .addEventListener("click", openAchievements); // 任务三：HUD 成就图鉴入口
 initInput();
 loadSprites(); // 贴图异步加载，逐张就绪后渲染自动切换（失败回退色块，不阻塞）
 tryResumeWithToken();

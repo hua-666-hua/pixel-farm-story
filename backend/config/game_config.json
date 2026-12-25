@@ -7,6 +7,20 @@
   ],
   "time": {"day_seconds": 60, "day_duration": 40, "night_duration": 20, "faint_after_night_seconds": 40, "faint_penalty_gold": 20},
   "season": {"cycle_days": 28, "days_per_season": 7, "names": ["春", "夏", "秋", "冬"]},
+  "achievements": [
+    {"id": "first_till", "name": "破土", "desc": "初次开垦一块农田"},
+    {"id": "first_harvest", "name": "第一份收成", "desc": "初次收获作物"},
+    {"id": "gold_100", "name": "小有积蓄", "desc": "攒到 100 金币"},
+    {"id": "gold_300", "name": "家底殷实", "desc": "攒到 300 金币"},
+    {"id": "favor_friend", "name": "新朋友", "desc": "与任意村民好感达到「朋友」"},
+    {"id": "favor_best", "name": "挚友", "desc": "与任意村民好感达到「挚友」"},
+    {"id": "lover", "name": "有情人", "desc": "告白成功，与村民成为恋人"},
+    {"id": "first_tree", "name": "植树人", "desc": "种下第一棵树苗"},
+    {"id": "ore_pickup", "name": "采矿者", "desc": "拾取一块矿石"},
+    {"id": "first_task", "name": "村里人", "desc": "完成第一个村庄任务"},
+    {"id": "survive_winter", "name": "冬去春来", "desc": "活过第一个冬天"},
+    {"id": "all_crops", "name": "农人图鉴", "desc": "同时持有过全部 4 种作物"}
+  ],
   "spawn_point": {"map": "farm", "x": 1024, "y": 304},
   "favor_levels": [
     {"level": 1, "name": "陌生", "threshold": 0},

@@ -161,6 +161,9 @@ export async function tryFarmAction() {
     const resp = await farmAction(kind, { map: "farm", x: col, y: row, seed_id: seedId });
     applyServerResult(resp); // 服务端权威数据覆盖
     if (kind === "harvest") playFirstHarvestBanner(); // 任务一：第一次丰收横幅（localStorage 只演一次）
+    if ((resp.newly_unlocked || []).length) { // 任务三：开垦/收获成就动画
+      window.dispatchEvent(new CustomEvent("achv:unlocked", { detail: resp.newly_unlocked }));
+    }
   } catch (e) {
     rollback();
     toast(e.message); // 后端 detail 原因

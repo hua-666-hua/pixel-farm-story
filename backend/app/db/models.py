@@ -39,6 +39,8 @@ class Save(Base):
     favor = Column(JSON, nullable=False,
                    default=lambda: {"pi_ye": 0, "lao_liu": 0, "ke_lin": 0, "ai_yi": 0})
     tasks = Column(JSON, nullable=False, default=list)
+    # 成就（任务三）：已达成 [{"id", "day"}]；结算点幂等追加
+    achievements = Column(JSON, nullable=False, default=list)
     # 稀疏存储：仅记录与默认状态不同的地块，缺省瓦片视为 locked
     maps = Column(JSON, nullable=False,
                   default=lambda: {"farm": {"tiles": []}, "village": {"tiles": []}})

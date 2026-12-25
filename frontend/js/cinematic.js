@@ -221,3 +221,39 @@ export function playFirstHarvestBanner() {
   setTimeout(() => banner.classList.add("cin-out"), 1600); // 共 2 秒淡出
   removeAfter(banner, 2400);
 }
+
+// ===== 成就达成横幅（任务三）：复用横幅样式，徽章 + 名称 + 描述，2.5s 淡出；
+// 多个同时达成依次播放（队列）。重复触发由后端幂等保证（已达成不再返回）。
+const achievementQueue = [];
+let achievementPlaying = false;
+
+function showOneAchievement(a, onDone) {
+  const banner = document.createElement("div");
+  banner.className = "cin-banner cin-achievement";
+  banner.innerHTML = `
+    <div class="cin-achievement-card">
+      <span class="cin-achievement-badge">★</span>
+      <div class="cin-achievement-main">
+        <p class="cin-achievement-tip">成就达成</p>
+        <p class="cin-achievement-name">${escHtml(a.name)}</p>
+        <p class="cin-achievement-desc">${escHtml(a.desc)}</p>
+      </div>
+    </div>`;
+  document.body.appendChild(banner);
+  requestAnimationFrame(() => banner.classList.add("cin-show"));
+  setTimeout(() => banner.classList.add("cin-out"), 1800); // 共 2.5s 淡出
+  removeAfter(banner, 2500, onDone);
+}
+
+export function playAchievementQueue(list) {
+  if (!Array.isArray(list)) return;
+  achievementQueue.push(...list);
+  if (achievementPlaying) return;
+  achievementPlaying = true;
+  const next = () => {
+    const a = achievementQueue.shift();
+    if (!a) { achievementPlaying = false; return; }
+    showOneAchievement(a, () => setTimeout(next, 300));
+  };
+  next();
+}

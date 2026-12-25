@@ -19,6 +19,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from .save_service import load_world_config
+from . import achievements_service
 
 # 树木占用的树干格：与采集物/掉落物/种树判定共用
 STAGES = ("sapling", "grown", "old", "withered")
@@ -262,8 +263,9 @@ def plant(db: Session, save, x: int, y: int) -> dict:
     save.inventory = inventory
     grove["trees"].append(_make_tree(x, y, "sapling", cfg, grove, map_name=target_map))
     save.maps = maps
+    new = achievements_service.evaluate(save, cfg, extra={"first_tree"})  # 种树结算
     db.commit()
-    return {"grove": grove, "inventory": save.inventory}
+    return {"grove": grove, "inventory": save.inventory, "newly_unlocked": new}
 
 
 def pickup(db: Session, save, kind: str, entity_id: int) -> dict:
@@ -293,6 +295,9 @@ def pickup(db: Session, save, kind: str, entity_id: int) -> dict:
         existing["count"] += 1
     save.inventory = inventory
     save.maps = maps
+    # 拾取结算：拾到矿石触发"采矿者"（其余物品由状态型成就覆盖）
+    new = achievements_service.evaluate(
+        save, cfg, extra={"ore_pickup"} if item_id == "ore" else None)
     db.commit()
-    return {"grove": grove, "inventory": save.inventory,
+    return {"grove": grove, "inventory": save.inventory, "newly_unlocked": new,
             "picked": {"item": item_id, "x": entity["x"], "y": entity["y"]}}

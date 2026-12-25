@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from .save_service import load_world_config
+from . import achievements_service
 
 STACK_LIMIT = 99  # 同类物品堆叠上限（M5）
 
@@ -55,8 +56,9 @@ def sell(db: Session, save, item_id: str, count: int) -> dict:
                 inventory.remove(item)
             save.gold += forage["sell_price"] * count
             save.inventory = inventory
+            new = achievements_service.evaluate(save, cfg)  # 卖出结算：金币类成就
             db.commit()
-            return {"gold": save.gold, "inventory": save.inventory}
+            return {"gold": save.gold, "inventory": save.inventory, "newly_unlocked": new}
         if item_id == cfg.get("grove", {}).get("tree_seed", {}).get("item_id"):
             raise HTTPException(status_code=409, detail="树种不可出售，拿去树林种下吧")
         raise HTTPException(status_code=404, detail="物品不存在")
@@ -71,8 +73,9 @@ def sell(db: Session, save, item_id: str, count: int) -> dict:
         inventory.remove(item)
     save.gold += crop["sell_price"] * count
     save.inventory = inventory
+    new = achievements_service.evaluate(save, cfg)  # 卖出结算：金币类成就
     db.commit()
-    return {"gold": save.gold, "inventory": save.inventory}
+    return {"gold": save.gold, "inventory": save.inventory, "newly_unlocked": new}
 
 
 def upgrade(db: Session, save, tool_id: str) -> dict:

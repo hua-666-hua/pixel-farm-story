@@ -135,6 +135,9 @@ export async function tryGroveAction() {
       const name = grove.names[item] || item;
       toast(`拾取了 ${name}`);
       updateHotbarFor();
+      if ((resp.newly_unlocked || []).length) { // 任务三：拾取矿石成就动画
+        window.dispatchEvent(new CustomEvent("achv:unlocked", { detail: resp.newly_unlocked }));
+      }
     } catch (e) {
       toast(e.message); // 如"树种已达堆叠上限（20）"
     }
@@ -148,6 +151,9 @@ export async function tryGroveAction() {
       setInventory(resp.inventory); // 消耗 1 个树种
       toast("种下了一棵树苗");
       updateHotbarFor();
+      if ((resp.newly_unlocked || []).length) { // 任务三：种树成就动画
+        window.dispatchEvent(new CustomEvent("achv:unlocked", { detail: resp.newly_unlocked }));
+      }
     } catch (e) {
       toast(e.message); // 如"树种不足"
     }

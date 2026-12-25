@@ -522,6 +522,28 @@ export function renderBackpackPanel(items, ctx) {
   <div class="panel-note">锄头/水壶常驻手持栏，升级找克林；种子选中后按 E 播种</div>`;
 }
 
+// ===== 成就图鉴（任务三）：网格 12 格，已达成亮起+达成日期，未达成灰色剪影+描述 =====
+// cfg: [{id,name,desc}]（world config.achievements）；done: {id: day}（存档 achievements）
+export function renderAchievementsPanel(cfg, done) {
+  const list = cfg || [];
+  const count = list.filter((a) => done[a.id] != null).length;
+  const cells = list.map((a) => {
+    const day = done[a.id];
+    const locked = day == null;
+    return `<div class="ach-cell${locked ? " locked" : ""}">
+      <div class="ach-cell-head">
+        <span class="ach-badge">${locked ? "?" : "★"}</span>
+        <span class="ach-name">${escHtml(a.name)}</span>
+      </div>
+      <p class="ach-desc">${escHtml(a.desc)}</p>
+      ${locked ? "" : `<p class="ach-date">第 ${day} 天达成</p>`}
+    </div>`;
+  });
+  $("panel-body").innerHTML = `
+    <div class="ach-progress">进度 ${count} / ${list.length}</div>
+    <div class="ach-grid">${cells.join("")}</div>`;
+}
+
 // 面板内色值（与手持栏/农田果实色一致）
 const SEED_COLORS = {
   radish: "#e5484d", potato: "#c98a4b", tomato: "#d9453a", pumpkin: "#e88a2a",

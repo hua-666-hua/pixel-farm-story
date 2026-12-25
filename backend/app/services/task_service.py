@@ -3,7 +3,7 @@ import copy
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from . import memory_service
+from . import achievements_service, memory_service
 from .save_service import load_world_config
 
 MAX_ACTIVE_TASKS = 3  # M10：同时进行中的任务上限
@@ -98,11 +98,13 @@ def deliver(db: Session, save, task_id: str) -> dict:
     entry["status"] = "completed"
     save.tasks = entries  # 重新赋值触发变更检测
     milestones = grant_milestones(save, task["npc_id"], cfg)  # 跨过阈值一次性奖励
+    new = achievements_service.evaluate(save, cfg, extra={"first_task"})  # 交付结算
     db.commit()
     return {
         "gold": save.gold,
         "favor": save.favor,
         "inventory": save.inventory,
         "milestones": milestones,
+        "newly_unlocked": new,
         "task": {"task_id": task_id, "status": "completed"},
     }

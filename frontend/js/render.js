@@ -84,7 +84,11 @@ export function draw(ctx, map, night) {
 
       const key = GROUND_KEYS[t];
       if (key) {
-        drawEntry(ctx, ASSET_MAP.tiles[key], px, py, TILE, TILE);
+        if (t === T.DIRT) {
+          drawNaturalDirt(ctx, map, col, row, px, py);
+        } else {
+          drawEntry(ctx, ASSET_MAP.tiles[key], px, py, TILE, TILE);
+        }
         if (t === T.GARDEN) drawGardenFlower(ctx, col, row, px, py);
       } else if (t === T.SIGN) {
         // 路牌：木箱贴图底边对齐格底（失败保持底色）
@@ -465,6 +469,55 @@ function drawLockedDeco(ctx, col, row, px, py) {
     drawEntry(ctx, ASSET_MAP.props.tuft, px + 9 + off * 5, py + 10 + off * 3, 10, 8);
   } else {
     drawEntry(ctx, ASSET_MAP.props.stone, px + 8 + off * 4, py + 12 + off * 2, 14, 10);
+  }
+}
+
+// 泥土块自然化：裸露边缘随机缺角（多边形裁剪，纹理连续）+ 杂草/小花/石子过渡点缀；
+// 道路与耕地纹理不走此函数，保持不变
+function drawNaturalDirt(ctx, map, col, row, px, py) {
+  const isDirt = (c, r) => r >= 0 && r < map.h && c >= 0 && c < map.w
+    && map.grid[r][c] === T.DIRT;
+  const up = isDirt(col, row - 1), down = isDirt(col, row + 1);
+  const left = isDirt(col - 1, row), right = isDirt(col + 1, row);
+  // 确定性伪随机（每帧一致，不闪动）
+  const h = ((col * 31 + row * 57 + ((col * row) % 7) * 11) % 97) + 1;
+
+  // 缺角裁剪：裸露角按 hash 内缩 4~10px，形成不规则八边形轮廓
+  const notch = (exposed, seed) => (exposed && (h * seed) % 5 !== 0)
+    ? 4 + ((h * seed) % 7) : 0; // 4/5 的裸露角被裁
+  const nTL = notch(!up && !left, 3), nTR = notch(!up && !right, 5);
+  const nBL = notch(!down && !left, 7), nBR = notch(!down && !right, 11);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(px + nTL, py);
+  ctx.lineTo(px + TILE - nTR, py);
+  ctx.quadraticCurveTo(px + TILE, py, px + TILE, py + nTR);
+  ctx.lineTo(px + TILE, py + TILE - nBR);
+  ctx.quadraticCurveTo(px + TILE, py + TILE, px + TILE - nBR, py + TILE);
+  ctx.lineTo(px + nBL, py + TILE);
+  ctx.quadraticCurveTo(px, py + TILE, px, py + TILE - nBL);
+  ctx.lineTo(px, py + nTL);
+  ctx.quadraticCurveTo(px, py, px + nTL, py);
+  ctx.clip();
+  drawEntry(ctx, ASSET_MAP.tiles.dirt, px, py, TILE, TILE);
+  ctx.restore();
+
+  // 边缘过渡点缀：杂草/小花/石子贴裸露边散布（约 2/3 的边有点缀）
+  const tuft = ASSET_MAP.props.tuft, stone = ASSET_MAP.props.stone;
+  const flower = ASSET_MAP.props.flower;
+  if (!up && h % 3 !== 0) {
+    drawEntry(ctx, tuft, px + 3 + (h % 9), py + 1, 10, 8);
+    if (h % 4 === 1) drawEntry(ctx, flower, px + TILE - 15 - (h % 6), py + 2, 12, 12);
+  }
+  if (!down && (h * 3) % 3 !== 1) {
+    drawEntry(ctx, stone, px + 5 + ((h * 3) % 8), py + TILE - 11, 14, 10);
+  }
+  if (!left && (h * 7) % 3 !== 2) {
+    drawEntry(ctx, tuft, px + 1, py + 5 + ((h * 7) % 10), 10, 8);
+  }
+  if (!right && (h * 5) % 4 !== 0) {
+    drawEntry(ctx, flower, px + TILE - 13, py + 4 + ((h * 5) % 10), 12, 12);
+    if (h % 5 === 2) drawEntry(ctx, tuft, px + TILE - 12, py + TILE - 14, 10, 8);
   }
 }
 

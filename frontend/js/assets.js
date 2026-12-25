@@ -20,6 +20,14 @@ export const ASSET_MAP = {
     plaza: ["tileset/tileset.png", 264, 60],
     field: ["tileset/tileset.png", 312, 60],
     dirt:  ["tileset/tileset.png", 160, 88],
+    // 木栅栏（农田边界，按四邻连接选片）：水平左端/中段/右端、竖直上端/中段(十字)/下端、孤立立柱
+    fenceHL:   ["tileset/tileset.png", 16, 256, 16, 16],
+    fenceH:    ["tileset/tileset.png", 32, 256, 16, 16],
+    fenceHR:   ["tileset/tileset.png", 96, 256, 16, 16],
+    fenceVT:   ["tileset/tileset.png", 48, 240, 16, 16],
+    fenceV:    ["tileset/tileset.png", 48, 256, 16, 16],
+    fenceVB:   ["tileset/tileset.png", 48, 288, 16, 16],
+    fencePost: ["tileset/tileset.png", 64, 272, 16, 16],
   },
 
   // 立物/装饰（[file, sx, sy, sw, sh]）

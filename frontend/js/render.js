@@ -84,9 +84,9 @@ export function draw(ctx, map, night) {
 
       const key = GROUND_KEYS[t];
       if (t === T.FENCE) {
-        // 农田木栅栏（tileset 无围栏素材，木色自绘）：草地底 + 横杆竖桩
+        // 农田木栅栏（图集栅栏素材，按四邻连接自动选片）：草地底 + 栅栏切片
         drawEntry(ctx, ASSET_MAP.tiles.grass, px, py, TILE, TILE);
-        drawFence(ctx, px, py);
+        drawFence(ctx, map, col, row, px, py);
       } else if (key) {
         if (t === T.DIRT) {
           drawNaturalDirt(ctx, map, col, row, px, py);
@@ -478,26 +478,25 @@ function drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow) {
   }
 }
 
-// 农田木栅栏（tileset 无围栏素材）：两道横杆 + 两根竖桩，木色系自绘；
-// 横杆每格满宽绘制，相邻栅栏格自然连成一线
-function drawFence(ctx, px, py) {
-  ctx.fillStyle = "#6e4f2f"; // 横杆阴影底
-  ctx.fillRect(px + 1, py + 9, TILE - 2, 6);
-  ctx.fillStyle = "#a97c50";
-  ctx.fillRect(px + 1, py + 9, TILE - 2, 4);
-  ctx.fillStyle = "#6e4f2f";
-  ctx.fillRect(px + 1, py + 19, TILE - 2, 6);
-  ctx.fillStyle = "#a97c50";
-  ctx.fillRect(px + 1, py + 19, TILE - 2, 4);
-  ctx.fillStyle = "#8a6a45"; // 竖桩
-  ctx.fillRect(px + 5, py + 5, 6, 24);
-  ctx.fillRect(px + 21, py + 5, 6, 24);
-  ctx.fillStyle = "#c9a06a"; // 桩顶亮面
-  ctx.fillRect(px + 5, py + 5, 6, 3);
-  ctx.fillRect(px + 21, py + 5, 6, 3);
-  ctx.fillStyle = "#5a4026"; // 桩底阴影
-  ctx.fillRect(px + 5, py + 26, 6, 3);
-  ctx.fillRect(px + 21, py + 26, 6, 3);
+// 农田木栅栏（图集栅栏素材）：按四邻 FENCE 连接自动选片——
+// 横向（左端/中段/右端）、竖向（上端/中段/下端）、十字转角、孤立立柱
+function drawFence(ctx, map, col, row, px, py) {
+  const isF = (c, r) => r >= 0 && r < map.h && c >= 0 && c < map.w
+    && map.grid[r][c] === T.FENCE;
+  const up = isF(col, row - 1), down = isF(col, row + 1);
+  const left = isF(col - 1, row), right = isF(col + 1, row);
+  const horiz = left || right, vert = up || down;
+  let key;
+  if (horiz && vert) {
+    key = "fenceV"; // 十字/转角：横竖杆贯穿（素材无专用角片，十字片视觉自然）
+  } else if (horiz) {
+    key = (left && right) ? "fenceH" : (right ? "fenceHL" : "fenceHR");
+  } else if (vert) {
+    key = (up && down) ? "fenceV" : (down ? "fenceVT" : "fenceVB");
+  } else {
+    key = "fencePost";
+  }
+  drawEntry(ctx, ASSET_MAP.tiles[key], px, py, TILE, TILE);
 }
 
 // locked 格点缀：按格子坐标确定性散布杂草/石子（约 1/3 格有点缀，不闪动）

@@ -611,7 +611,7 @@ function drawCrop(ctx, t, px, py, bob) {
   const growDays = (farm.growDays && farm.growDays[t.crop]) || 0;
   const ratio = growDays > 0 ? Math.min(t.stage / growDays, 1) : 1;
   const idx = t.mature ? 5 : Math.min(5, Math.floor(ratio * 6));
-  const img = sprite(`@generated/crops/${key}_0${idx}.png`);
+  const img = sprite(`@generated/crops/fr_${key}_0${idx}.png`);
   if (!img) return false;
   const dw = img.naturalWidth * 3;
   const dh = img.naturalHeight * 3;

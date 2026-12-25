@@ -12,10 +12,10 @@ function iconHtml(iconPath, fallbackColor) {
   return fallbackColor ? `<span class="swatch" style="background:${fallbackColor}"></span>` : "";
 }
 
-// 作物 → 成熟果实贴图路径（Sprout generated 调色副本）
+// 作物 → 成熟果实贴图路径（FarmRPG 原生，generated/fr_*）
 function cropIconPath(cropId) {
   const key = ASSET_MAP.cropKeyOf[cropId];
-  return key ? `@generated/crops/${key}_05.png` : null;
+  return key ? `@generated/crops/fr_${key}_05.png` : null;
 }
 
 const $ = (id) => document.getElementById(id);

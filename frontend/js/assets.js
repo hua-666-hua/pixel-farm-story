@@ -146,9 +146,9 @@ export const ASSET_MAP = {
     },
   },
 
-  // 作物 6 阶段（sprout/generated/crops/{name}_00~05.png，脚本生成）
-  // 萝卜/玉米（作土豆）用包内原生行；番茄=玉米偏红、南瓜=萝卜偏橙调色副本
-  cropKeyOf: { radish: "radish", potato: "corn", tomato: "corn_red", pumpkin: "radish_orange" },
+  // 作物 6 阶段（FarmRPG Spring Crops 原生，generated/fr_{name}_00~05.png 脚本生成）
+  // 番茄=红果实行、萝卜=白块茎行、土豆=薯块行原生；南瓜=洋葱行调橙副本
+  cropKeyOf: { radish: "radish", potato: "potato", tomato: "tomato", pumpkin: "pumpkin" },
 
   // 土壤状态（Sprout 犁地 16×16）：_00 干土（带斑）/ _01 湿土（调暗副本）
   // _03/_04（有作物）同干湿底，作物贴图叠加覆盖
@@ -217,7 +217,7 @@ export function loadSprites() {
   for (const b of ASSET_MAP.sprout.pathBoards) makeImage(b[0]);
   for (let i = 0; i < 6; i++) {
     for (const name of new Set(Object.values(ASSET_MAP.cropKeyOf))) {
-      makeImage(`@generated/crops/${name}_0${i}.png`);
+      makeImage(`@generated/crops/fr_${name}_0${i}.png`);
     }
   }
   for (const [file] of Object.values(ASSET_MAP.soil)) makeImage(file);

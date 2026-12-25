@@ -49,10 +49,9 @@ export function showLobby(ctx) {
     if (item.slot === ctx.currentSlot) cell.classList.add("current");
     if (item.save) {
       const s = item.save;
-      const hairId = s.appearance === "long" ? "longhair" : "shorthair";
-      // 大厅小像：Sprout 登记立绘（短发原色 / 长发紫红偏色）
+      // 大厅小像：FarmRPG 立绘（黑发原色 / 棕发调色，按存档形象）
       const bg = USE_SPRITES
-        ? `background-image:url('${assetPath(hairId === "longhair" ? "@generated/portrait_long.png" : "@generated/portrait_short.png")}');`
+        ? `background-image:url('${assetPath(s.appearance === "long" ? "@generated/fr_player_brown_portrait.png" : "@generated/fr_player_portrait.png")}');`
         + `background-size:100% 100%;image-rendering:pixelated;` : "";
       cell.classList.add("occupied");
       cell.innerHTML = `
@@ -647,12 +646,12 @@ function escHtml(s) {
   }[c]));
 }
 
-// 对话面板头像：Sprout 小人下向站立帧（NPC 调色副本）；贴图未就绪回退色块字母
+// 对话面板头像：FarmRPG Portrait 调色版立绘（按 npc_id）；贴图未就绪回退色块字母
 function drawChatAvatar(npc) {
   const el = document.getElementById("chat-avatar");
   if (!el) return;
-  const sp = ASSET_MAP.chars.sprout;
-  const img = sprite((ASSET_MAP.chars.sproutSheets[npc.npc_id] || sp.sheet)[0]);
+  const sheets = ASSET_MAP.chars.farmerSheets[npc.npc_id];
+  const img = sheets ? sprite(sheets.portrait[0]) : null;
   if (!img) return; // 贴图未就绪/加载失败：保留色块字母回退
   const cv = document.createElement("canvas");
   cv.width = 96;
@@ -660,7 +659,7 @@ function drawChatAvatar(npc) {
   cv.className = "chat-avatar-img";
   const actx = cv.getContext("2d");
   actx.imageSmoothingEnabled = false;
-  actx.drawImage(img, sp.originX, sp.originY, sp.frameW, sp.frameH, 0, 0, 96, 96); // 下向站立帧
+  actx.drawImage(img, 0, 0, 64, 64, 0, 0, 96, 96);
   el.textContent = "";
   el.appendChild(cv);
 }

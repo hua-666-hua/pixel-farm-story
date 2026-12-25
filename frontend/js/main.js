@@ -531,8 +531,8 @@ function applySave(save) {
   setPlayerName(state.playerName);
   // 任务三：已达成成就 [{id, day}]（图鉴数据源）
   state.achievements = save.achievements || [];
-  // 任务二：按存档 appearance 换头发条带（双层结构不变，仅换头发层；旧存档缺省 short）
-  ASSET_MAP.hairOf.player = save.appearance === "long" ? "longhair" : "shorthair";
+  // 任务二：按存档形象记录（FarmRPG 立绘/大厅小像按 appearance 取 player/player_brown）
+  state.appearance = save.appearance === "long" ? "long" : "short";
   setTilesFromSave(save.maps);
   setGroveFromSave(save.maps, world.itemNames); // M25 树林实体同步
   setInventory(save.inventory);

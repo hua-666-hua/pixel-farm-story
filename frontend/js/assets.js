@@ -101,7 +101,30 @@ export const ASSET_MAP = {
     feetInSrc: 24,        // 脚底相对源区顶部的偏移
     scale: 3,
 
-    // ===== Sprout Lands 小人（第一轮全量启用）：四向各 4 帧，帧 16×16、间距 48 =====
+    // ===== FarmRPG 农夫（人物主用）：四向行走 6 帧 + 待机 4 帧 + 立绘，帧 32×32 =====
+    // 行序：down(y0) / up(y32) / left(y64)；right = left 行水平翻转
+    farmer: {
+      frameW: 32, frameH: 32, stride: 32,
+      rows: { down: 0, up: 32, left: 64 },
+      walkFrames: 6, idleFrames: 4,
+      feetInSrc: 30,   // 帧内脚底 y（32px 框）
+      scale: 2,        // 64px 显示高
+      walkFps: 8,      // animT 增速 ~10/s → 0.8 循环/s
+      animDiv: 10,     // walkFps/animDiv = 每秒步态步
+    },
+    // 人物 id → FarmRPG 调色副本（generated/fr_*.png，脚本生成；强区分主题色）
+    farmerSheets: {
+      player:       { walk: ["@generated/fr_player_walk.png"],       idle: ["@generated/fr_player_idle.png"],       portrait: ["@generated/fr_player_portrait.png"] },
+      player_brown: { walk: ["@generated/fr_player_brown_walk.png"], idle: ["@generated/fr_player_brown_idle.png"], portrait: ["@generated/fr_player_brown_portrait.png"] },
+      pi_ye:        { walk: ["@generated/fr_char_pi_ye_walk.png"],    idle: ["@generated/fr_char_pi_ye_idle.png"],    portrait: ["@generated/fr_char_pi_ye_portrait.png"] },
+      lao_liu:      { walk: ["@generated/fr_char_lao_liu_walk.png"],  idle: ["@generated/fr_char_lao_liu_idle.png"],  portrait: ["@generated/fr_char_lao_liu_portrait.png"] },
+      ke_lin:       { walk: ["@generated/fr_char_ke_lin_walk.png"],   idle: ["@generated/fr_char_ke_lin_idle.png"],   portrait: ["@generated/fr_char_ke_lin_portrait.png"] },
+      ai_yi:        { walk: ["@generated/fr_char_ai_yi_walk.png"],    idle: ["@generated/fr_char_ai_yi_idle.png"],    portrait: ["@generated/fr_char_ai_yi_portrait.png"] },
+      lily:         { walk: ["@generated/fr_char_lily_walk.png"],     idle: ["@generated/fr_char_lily_idle.png"],     portrait: ["@generated/fr_char_lily_portrait.png"] },
+      shen_qing:    { walk: ["@generated/fr_char_shen_qing_walk.png"],idle: ["@generated/fr_char_shen_qing_idle.png"],portrait: ["@generated/fr_char_shen_qing_portrait.png"] },
+    },
+
+    // ===== Sprout 小人（猫条目保留，流浪猫系统使用） =====
     sprout: {
       sheet: ["@Characters/Basic Charakter Spritesheet.png"],
       frameW: 16, frameH: 16, stride: 48, originX: 16, originY: 16,
@@ -121,14 +144,6 @@ export const ASSET_MAP = {
       lily: ["@generated/char_lily.png"],            // 莉莉·金
       shen_qing: ["@generated/char_shen_qing.png"],  // 沈青·蓝
     },
-  },
-
-  // NPC 名 → 发型（玩家 = shorthair；NPC 用主题色调色副本）
-  hairOf: {
-    player: "shorthair",
-    pi_ye: "bowlhair_silver", lao_liu: "curlyhair_grayblack",
-    ke_lin: "spikeyhair_redbrown", ai_yi: "longhair_silverwhite",
-    lily: "lily_gold", shen_qing: "mophair",
   },
 
   // 作物 6 阶段（sprout/generated/crops/{name}_00~05.png，脚本生成）
@@ -189,9 +204,15 @@ export function loadSprites() {
     makeImage(walk);
     makeImage(idle);
   }
-  // Sprout 小人整表（含调色副本）
+  // Sprout 小人整表（含调色副本，猫/备用）
   makeImage(ASSET_MAP.chars.sprout.sheet[0]);
   for (const [file] of Object.values(ASSET_MAP.chars.sproutSheets)) makeImage(file);
+  // FarmRPG 农夫（行走/待机/立绘，含调色副本）
+  for (const s of Object.values(ASSET_MAP.chars.farmerSheets)) {
+    makeImage(s.walk[0]);
+    makeImage(s.idle[0]);
+    makeImage(s.portrait[0]);
+  }
   for (const f of ASSET_MAP.sprout.waterFrames) makeImage(f[0]);
   for (const b of ASSET_MAP.sprout.pathBoards) makeImage(b[0]);
   for (let i = 0; i < 6; i++) {

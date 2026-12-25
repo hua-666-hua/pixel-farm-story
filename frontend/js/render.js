@@ -643,27 +643,26 @@ function drawFacingHighlight(ctx, map) {
   }
 }
 
-// 人物精灵：Sprout Lands 小人（四向 4 帧整表 + 调色副本区分角色）
-// 步态序列 [站立,左步,站立,右步]；返回 false 表示贴图不可用（调用方回退色块小人）
-function drawChar(ctx, x, y, facing, moving, animT, hairId) {
+// 人物精灵：FarmRPG 农夫（四向行走 6 帧整表 + 调色副本区分角色）
+// down/up 原生行，left 原生行，right = left 行水平翻转；待机用 idle 表第 0 帧
+// 返回 false 表示贴图不可用（调用方回退色块小人）
+function drawChar(ctx, x, y, facing, moving, animT, whoId) {
   const cfg = ASSET_MAP.chars;
-  const sp = cfg.sprout;
-  const sheetPath = (cfg.sproutSheets[hairId] || sp.sheet)[0];
-  const img = sprite(sheetPath);
+  const fm = cfg.farmer;
+  const sheets = cfg.farmerSheets[whoId] || cfg.farmerSheets.player;
+  const img = sprite(moving ? sheets.walk[0] : sheets.idle[0]);
   if (!img) return false;
-  const row = sp.rows[facing] ?? sp.rows.down;
-  // 步态：站立-左步-站立-右步（原生 4 帧表按 [0,1,0,3] 播放更自然）
-  const SEQ = [0, 1, 0, 3];
-  const frame = moving ? SEQ[Math.floor(animT * sp.walkFps / 10) % 4] : 0;
-  const sx = sp.originX + frame * sp.stride;
-  const sy = sp.originY + row * sp.stride;
-  const S = sp.scale;
+  const flip = facing === "right";
+  const rowY = fm.rows[facing === "right" ? "left" : facing] ?? fm.rows.down;
+  const frame = moving ? Math.floor(animT * fm.walkFps / fm.animDiv) % fm.walkFrames : 0;
+  const sx = frame * fm.stride;
+  const sy = rowY;
+  const S = fm.scale;
   const feetY = Math.round(y - camera.y) + 10; // 脚底与原色块小人足迹一致
-  const dx = Math.round(x - camera.x) - (sp.frameW / 2) * S;
-  const dy = feetY - sp.feetInSrc * S;
-  // Sprout 侧向行原生朝向即左右，无需翻转
-  return drawSprite(ctx, img, sx, sy, sp.frameW, sp.frameH, dx, dy,
-    sp.frameW * S, sp.frameH * S, false);
+  const dx = Math.round(x - camera.x) - (fm.frameW / 2) * S;
+  const dy = feetY - fm.feetInSrc * S;
+  return drawSprite(ctx, img, sx, sy, fm.frameW, fm.frameH, dx, dy,
+    fm.frameW * S, fm.frameH * S, flip);
 }
 
 // 村庄 NPC：精灵（身体+头发）+ 主题色名牌；靠近时"按E对话"，可接任务头顶"!"

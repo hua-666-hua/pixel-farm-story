@@ -28,12 +28,11 @@ export function cinematicActive() {
   return openingEl !== null;
 }
 
-// 立绘样式：Sprout 小人下向站立帧（generated/portrait_*.png，64×64 已放大）
-function portraitStyle(hairId, size) {
+// 立绘样式：FarmRPG Portrait 调色版（按 whoId = player / player_brown / npc_id）
+function portraitStyle(whoId, size) {
   const px = size || 96; // 展示边长
-  // 登记形象二选一：short → 原色立绘；long → 紫红偏色立绘
-  const file = hairId === "longhair" || hairId === "longhair_silverwhite"
-    ? "@generated/portrait_long.png" : "@generated/portrait_short.png";
+  const sheets = ASSET_MAP.chars.farmerSheets[whoId];
+  const file = sheets ? sheets.portrait[0] : "@generated/fr_player_portrait.png";
   return `width:${px}px;height:${px}px;`
     + `background-image:url('${assetPath(file)}');`
     + `background-size:100% 100%;image-rendering:pixelated;`;
@@ -72,12 +71,12 @@ export function maybePlayOpening(forceNew = false) {
         <p class="cin-name-error" hidden></p>
         <div class="cin-appearance-cards cin-appearance-small">
           <button type="button" class="cin-appearance-card selected" data-appearance="short">
-            <span class="cin-portrait" style="${portraitStyle("shorthair", 64)}"></span>
-            <span class="cin-appearance-name">短发少年</span>
+            <span class="cin-portrait" style="${portraitStyle("player", 64)}"></span>
+            <span class="cin-appearance-name">黑发青年</span>
           </button>
           <button type="button" class="cin-appearance-card" data-appearance="long">
-            <span class="cin-portrait" style="${portraitStyle("longhair", 64)}"></span>
-            <span class="cin-appearance-name">长发姑娘</span>
+            <span class="cin-portrait" style="${portraitStyle("player_brown", 64)}"></span>
+            <span class="cin-appearance-name">棕发青年</span>
           </button>
         </div>
         <button type="button" class="cin-btn cin-btn-start">开始新生活</button>
@@ -129,9 +128,7 @@ export function maybePlayOpening(forceNew = false) {
     const parsed = readName();
     if (!parsed) return; // 非法名字：提示后停留
     const jobs = [
-      saveAppearance(appearance).then(() => {
-        ASSET_MAP.hairOf.player = appearance === "long" ? "longhair" : "shorthair";
-      }).catch(() => { /* 写入失败不影响进入：首次存档请求会再携带 */ }),
+      saveAppearance(appearance).catch(() => { /* 写入失败不影响进入：首次存档请求会再携带 */ }),
       savePlayerName(parsed.name).then(() => {
         // 即时同步 HUD/面板显示（applySave 已在登录时跑过）
         window.dispatchEvent(new CustomEvent("playername:set", { detail: parsed.name }));
@@ -169,7 +166,7 @@ export function playLevelUpCinematic(npc, fromFavor, toFavor, favorLevels) {
     const cur = levels.find((l) => l.level === lv);
     return cur ? Math.round((cur.threshold / max) * 100) : 0;
   };
-  const hairId = ASSET_MAP.hairOf[npc.npc_id];
+  const hairId = npc.npc_id; // FarmRPG 立绘按 npc_id 取调色 Portrait
   const line = LEVEL_LINES[npc.npc_id] || `我们的关系，更近一步了呢。`;
 
   const bar = document.createElement("div");

@@ -472,7 +472,7 @@ function drawLockedDeco(ctx, col, row, px, py) {
   }
 }
 
-// 泥土块自然化：裸露边缘随机缺角（多边形裁剪，纹理连续）+ 杂草/小花/石子过渡点缀；
+// 泥土块自然化：边缘大幅不规则内缩（草皮侵蚀轮廓）+ 草色斑驳打破斜纹 + 杂草/小花/石子过渡；
 // 道路与耕地纹理不走此函数，保持不变
 function drawNaturalDirt(ctx, map, col, row, px, py) {
   const isDirt = (c, r) => r >= 0 && r < map.h && c >= 0 && c < map.w
@@ -480,26 +480,50 @@ function drawNaturalDirt(ctx, map, col, row, px, py) {
   const up = isDirt(col, row - 1), down = isDirt(col, row + 1);
   const left = isDirt(col - 1, row), right = isDirt(col + 1, row);
   // 确定性伪随机（每帧一致，不闪动）
-  const h = ((col * 31 + row * 57 + ((col * row) % 7) * 11) % 97) + 1;
+  const h = ((col * 31 + row * 57 + ((col * row) % 7) * 11) % 89) + 1;
 
-  // 缺角裁剪：裸露角按 hash 内缩 4~10px，形成不规则八边形轮廓
-  const notch = (exposed, seed) => (exposed && (h * seed) % 5 !== 0)
-    ? 4 + ((h * seed) % 7) : 0; // 4/5 的裸露角被裁
-  const nTL = notch(!up && !left, 3), nTR = notch(!up && !right, 5);
-  const nBL = notch(!down && !left, 7), nBR = notch(!down && !right, 11);
+  // 轮廓控制点：每条裸露边的两端与中点都随机内缩/抖动（相邻 DIRT 共享边不缩，连片无缝）
+  // 缩进幅度 6~16px，让"斜纹矩形"变成一块边缘参差的土斑
+  const shrink = (exposed, seed) => exposed ? 6 + ((h * seed) % 11) : 0;
+  const tU = shrink(!up, 3), tD = shrink(!down, 5);
+  const tL = shrink(!left, 7), tR = shrink(!right, 11);
+  const x0 = px + tL, x1 = px + TILE - tR, y0 = py + tU, y1 = py + TILE - tD;
+  if (x1 - x0 < 8 || y1 - y0 < 8) { // 内缩过大时退回整格，避免碎块
+    drawEntry(ctx, ASSET_MAP.tiles.dirt, px, py, TILE, TILE);
+    return;
+  }
+  // 边中点垂直于边方向的抖动（-3..3），轮廓不再笔直
+  const mU = !up ? ((h * 13) % 7) - 3 : 0;
+  const mD = !down ? ((h * 17) % 7) - 3 : 0;
+  const mL = !left ? ((h * 19) % 7) - 3 : 0;
+  const mR = !right ? ((h * 23) % 7) - 3 : 0;
+  const cx = px + TILE / 2, cy = py + TILE / 2;
+
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(px + nTL, py);
-  ctx.lineTo(px + TILE - nTR, py);
-  ctx.quadraticCurveTo(px + TILE, py, px + TILE, py + nTR);
-  ctx.lineTo(px + TILE, py + TILE - nBR);
-  ctx.quadraticCurveTo(px + TILE, py + TILE, px + TILE - nBR, py + TILE);
-  ctx.lineTo(px + nBL, py + TILE);
-  ctx.quadraticCurveTo(px, py + TILE, px, py + TILE - nBL);
-  ctx.lineTo(px, py + nTL);
-  ctx.quadraticCurveTo(px, py, px + nTL, py);
+  // 顺时针：上边（左端 → 中点 → 右端）→ 右边 → 下边 → 左边，转角用二次曲线圆滑
+  ctx.moveTo(x0 + 2, y0);
+  ctx.quadraticCurveTo(cx, y0 + mU, x1 - 2, y0);
+  ctx.quadraticCurveTo(x1, y0 + tR * 0.4, x1, y0 + tR);
+  ctx.quadraticCurveTo(x1 + mR, cy, x1, y1 - tR);
+  ctx.quadraticCurveTo(x1, y1 - tR * 0.4, x1 - 2, y1);
+  ctx.quadraticCurveTo(cx, y1 + mD, x0 + 2, y1);
+  ctx.quadraticCurveTo(x0, y1 - tL * 0.4, x0, y1 - tL);
+  ctx.quadraticCurveTo(x0 + mL, cy, x0, y0 + tL);
+  ctx.quadraticCurveTo(x0, y0 + tL * 0.4, x0 + 2, y0);
   ctx.clip();
   drawEntry(ctx, ASSET_MAP.tiles.dirt, px, py, TILE, TILE);
+  // 草色斑驳：叠草绿/深棕半透明圆斑，打破均匀斜纹；随格子变化
+  ctx.fillStyle = "rgba(110, 175, 70, 0.28)";
+  ctx.beginPath();
+  ctx.arc(px + 6 + (h % 8), py + 5 + (h % 6), 4 + (h % 3), 0, Math.PI * 2);
+  ctx.arc(px + TILE - 7 - (h % 5), py + TILE - 6 - (h % 7), 3 + (h % 4), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(90, 60, 30, 0.22)";
+  ctx.beginPath();
+  ctx.arc(px + TILE - 8 - (h % 6), py + 7 + (h % 5), 3.5, 0, Math.PI * 2);
+  ctx.arc(px + 7 + (h % 7), py + TILE - 8 - (h % 4), 3 + (h % 3), 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 
   // 边缘过渡点缀：杂草/小花/石子贴裸露边散布（约 2/3 的边有点缀）

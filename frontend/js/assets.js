@@ -64,17 +64,27 @@ export const ASSET_MAP = {
     oak:    "@generated/fr_seed_oak.png",
   },
 
-  // 完整建筑：商店=中屋E、铁匠铺=拱门谷仓F（透空拱门已补深色门口阴影，见
-  // buildings/smithy_barn.png）、农舍=宽屋G（同上补色，farmhouse_arch.png）、
-  // 民房=四栋小屋 B/C/D2/D4。底边对齐占地底边，等比缩放
+  // 完整建筑（视觉定稿，三包混排）：商店/铁匠铺/农舍/民房 h1 h2 = Sunnyside 调色副本
+  // （generated/bld_*.png：降饱和 0.85、偏暖 +0.012、提亮 1.06，向同一暖色基准靠拢）；
+  // h3 = FarmRPG 红顶房整房、h4 = Sprout 块件拼装木屋。
+  // 原条目保留于 buildingsClassic，URL 加 ?bld=classic 可切回原版对比。
   buildings: {
-    shop:      ["buildings/buildings.png", 140, 20, 36, 56],      // 中屋E
-    smithy:    ["buildings/smithy_barn.png", 0, 0, 88, 56],       // 拱门谷仓F（补色）
-    farmHouse: ["buildings/farmhouse_arch.png", 0, 0, 55, 24],    // 宽屋G（补色）
-    h1:        ["buildings/buildings.png", 180, 24, 24, 36],      // 小屋B
-    h2:        ["buildings/buildings.png", 188, 72, 24, 36],      // 小屋C
-    h3:        ["buildings/buildings.png", 236, 24, 24, 36],      // 小屋D2
-    h4:        ["buildings/buildings.png", 236, 64, 24, 32],      // 小屋D4
+    shop:      ["@generated/bld_shop.png", 0, 0, 36, 56],          // 中屋E（调色）
+    smithy:    ["@generated/bld_smithy.png", 0, 0, 88, 56],        // 拱门谷仓F（调色）
+    farmHouse: ["@generated/bld_farmhouse.png", 0, 0, 55, 24],     // 宽屋G（调色）
+    h1:        ["@generated/bld_h1.png", 0, 0, 24, 36],            // 小屋B（调色）
+    h2:        ["@generated/bld_h2.png", 0, 0, 24, 36],            // 小屋C（调色）
+    h3:        ["@generated/bld_fr_house.png", 0, 0, 72, 95],      // FarmRPG 红顶房
+    h4:        ["@generated/bld_sprout_house.png", 0, 0, 96, 96],  // Sprout 拼装木屋
+  },
+  buildingsClassic: {
+    shop:      ["buildings/buildings.png", 140, 20, 36, 56],
+    smithy:    ["buildings/smithy_barn.png", 0, 0, 88, 56],
+    farmHouse: ["buildings/farmhouse_arch.png", 0, 0, 55, 24],
+    h1:        ["buildings/buildings.png", 180, 24, 24, 36],
+    h2:        ["buildings/buildings.png", 188, 72, 24, 36],
+    h3:        ["buildings/buildings.png", 236, 24, 24, 36],
+    h4:        ["buildings/buildings.png", 236, 64, 24, 32],
   },
 
   // 建筑占地（与 world.js 地图 grid 对齐）+ 缩放倍率 + 空气墙
@@ -89,8 +99,8 @@ export const ASSET_MAP = {
       { rect: [24, 5, 28, 9],  key: "smithy",  scale: 2, collision: [0, 2, 5, 3] },
       { rect: [3, 20, 5, 22],  key: "h1", scale: 2, collision: [1, 1, 2, 2] },
       { rect: [12, 20, 14, 22], key: "h2", scale: 2, collision: [1, 1, 2, 2] },
-      { rect: [22, 19, 24, 21], key: "h3", scale: 2, collision: [1, 1, 2, 2] },
-      { rect: [31, 20, 33, 22], key: "h4", scale: 2.5, collision: [1, 1, 2, 2] },
+      { rect: [22, 19, 24, 21], key: "h3", scale: 1, collision: [1, 1, 2, 2] }, // FarmRPG 红顶房 72×95 原比例
+      { rect: [31, 20, 33, 22], key: "h4", scale: 1, collision: [1, 1, 2, 2] }, // Sprout 木屋 96×96 原比例
     ],
   },
 
@@ -196,6 +206,11 @@ export const ASSET_MAP = {
   },
 };
 
+// 对比开关：URL 带 ?bld=classic 时切回原版 Sunnyside 建筑条目（视觉定稿前后对比用）
+if (new URLSearchParams(location.search).get("bld") === "classic") {
+  Object.assign(ASSET_MAP.buildings, ASSET_MAP.buildingsClassic);
+}
+
 // ===== 加载器：key -> Image|null（失败置 null，回退色块） =====
 const sprites = new Map();
 let started = false;
@@ -216,6 +231,7 @@ export function loadSprites() {
   for (const t of Object.values(ASSET_MAP.trees)) makeImage(t[0]);
   for (const f of Object.values(ASSET_MAP.seedIcons)) makeImage(f);
   for (const b of Object.values(ASSET_MAP.buildings)) makeImage(b[0]);
+  for (const b of Object.values(ASSET_MAP.buildingsClassic)) makeImage(b[0]);
   makeImage(ASSET_MAP.chars.baseWalk[0]);
   makeImage(ASSET_MAP.chars.baseIdle[0]);
   for (const [walk, idle] of Object.values(ASSET_MAP.chars.hair)) {

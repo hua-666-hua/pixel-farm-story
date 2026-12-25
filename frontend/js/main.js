@@ -1,12 +1,13 @@
 // ===== 入口：登录流程、时钟系统（夜晚停表）、rAF 主循环、睡觉/农田/经济面板接线 =====
 import { getToken, getSave, savePlayerPos, clearToken, gameSleep,
          getWorldConfig, shopBuy, shopSell, listTasks, acceptTask,
-         deliverTask, upgradeTool, npcChat } from "./api.js";
+         deliverTask, upgradeTool, npcChat,
+         listSaves, selectSave, deleteSave } from "./api.js";
 import { TILE, getMap, entryPos, HOUSE_DOOR } from "./world.js";
 import { player, setPos, update as updatePlayer } from "./player.js";
 import { updateCamera, draw, setPanorama, camera } from "./render.js";
 import { initInput, consumePressed, clearPressed } from "./input.js";
-import { initUI, showLogin, showGame, updateHud, setPeriod, setDay,
+import { initUI, showLogin, showGame, showLobby, updateHud, setPeriod, setDay,
          showSleepModal, isModalOpen, showDayTransition, toast,
          setGold, setPlayerName, setSleepyHint, openPanel, closePanel, refreshPanel,
          renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal,
@@ -549,7 +550,7 @@ function spawnAt() {
   }
 }
 
-async function startGame(save) {
+async function startGame(save, isNewSlot = false) {
   if (!world.cfg) {
     try {
       await loadWorldConfig();
@@ -573,7 +574,7 @@ async function startGame(save) {
   setPeriod(clock.period === "night");
   setSleepyHint(false);
   showGame();
-  maybePlayOpening(); // 开场动画：播过（localStorage 标记）即不播；播放期间时钟冻结
+  maybePlayOpening(isNewSlot); // 开场动画：新槽（新开局）必播含登记流程；老槽按 localStorage 标记
   if (!running) {
     running = true;
     lastTime = performance.now();
@@ -584,23 +585,66 @@ async function startGame(save) {
 async function tryResumeWithToken() {
   if (!getToken()) return false;
   try {
-    const save = await getSave(); // 401 会由 api.js 统一清 token 并广播
-    await startGame(save);
+    await loadLobby(); // 有登录态：回存档大厅（选槽后才进入游戏）
     return true;
   } catch {
     return false;
   }
 }
 
-// ===== 事件接线 =====
-window.addEventListener("auth:success", async () => {
+// ===== 存档大厅（多存档槽位）=====
+async function loadLobby() {
   try {
-    const save = await getSave();
-    await startGame(save);
+    const data = await listSaves();
+    showLobby({
+      username: data.username,
+      currentSlot: data.current_slot,
+      slots: data.slots,
+      onEnter: enterSlot,
+      onDelete: removeSlot,
+    });
   } catch (err) {
-    showLogin(`进入游戏失败：${err.message}`);
+    showLogin(`大厅加载失败：${err.message}`);
   }
+}
+
+// 选槽进入游戏：空槽由后端按初始状态新建，并强制播放开场登记流程
+async function enterSlot(slot) {
+  try {
+    const resp = await selectSave(slot);
+    const isNewSlot = resp.save == null; // 空槽 = 新开局
+    const save = await getSave();
+    await startGame(save, isNewSlot);
+  } catch (err) {
+    toast(`进入存档失败：${err.message}`);
+  }
+}
+
+// 删除存档：二次确认 → 删除 → 刷新大厅
+async function removeSlot(slot) {
+  if (!window.confirm(`确定删除第 ${slot} 号存档吗？此操作不可恢复。`)) return;
+  try {
+    await deleteSave(slot);
+    toast(`第 ${slot} 号存档已删除`);
+    loadLobby();
+  } catch (err) {
+    toast(`删除失败：${err.message}`);
+  }
+}
+
+// 游戏内"退出"回大厅（保留登录态，不触发任何游戏结算）
+function backToLobby() {
+  running = false;
+  closePanel();
+  loadLobby();
+}
+
+// ===== 事件接线 =====
+window.addEventListener("auth:success", () => {
+  loadLobby(); // 登录成功先进存档大厅（不再直接进游戏）
 });
+
+window.addEventListener("lobby:return", backToLobby);
 
 window.addEventListener("auth:unauthorized", () => {
   running = false;

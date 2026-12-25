@@ -53,8 +53,10 @@ function removeAfter(el, ms, onDone) {
 // ===== 开场画面（任务二重做）：村庄地图全景缓慢平移（复用主渲染）为背景，
 // 标题"望丰村"逐字浮现 + 副标题，下方"新村民登记"卡片（名字 + 形象二选一 +
 // 开始新生活按钮）。播放标记与 localStorage 逻辑不变；点击背景直接跳过。
-export function maybePlayOpening() {
-  if (openingEl || localStorage.getItem(OPENING_KEY) === "1") return;
+// forceNew：新存档槽（新开局）时忽略 localStorage 标记，完整走开场+登记流程
+export function maybePlayOpening(forceNew = false) {
+  if (openingEl) return;
+  if (!forceNew && localStorage.getItem(OPENING_KEY) === "1") return;
   localStorage.setItem(OPENING_KEY, "1");
 
   const overlay = document.createElement("div");

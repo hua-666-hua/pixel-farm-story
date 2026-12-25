@@ -78,6 +78,19 @@ export function savePlayerName(playerName) {
   return apiFetch("/api/save", { method: "PUT", auth: true, body: { player_name: playerName } });
 }
 
+// ===== 存档大厅（多存档槽位）=====
+export function listSaves() {
+  return apiFetch("/api/saves", { auth: true });
+}
+
+export function selectSave(slot) {
+  return apiFetch("/api/saves/select", { method: "POST", auth: true, body: { slot } });
+}
+
+export function deleteSave(slot) {
+  return apiFetch(`/api/saves/${slot}`, { method: "DELETE", auth: true });
+}
+
 // 农场动作与睡觉（本阶段种植闭环）
 export function farmAction(action, body) {
   return apiFetch(`/api/farm/${action}`, { method: "POST", auth: true, body });

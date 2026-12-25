@@ -22,14 +22,66 @@ const $ = (id) => document.getElementById(id);
 
 export function showLogin(message) {
   $("game-page").hidden = true;
+  $("lobby-page").hidden = true;
   $("login-page").hidden = false;
   if (message) showAuthError(message);
 }
 
 export function showGame() {
   $("login-page").hidden = true;
+  $("lobby-page").hidden = true;
   $("game-page").hidden = false;
   clearAuthError();
+}
+
+// ===== 存档大厅（多存档槽位）=====
+// ctx: {username, currentSlot, slots: [{slot, save}], onEnter(slot), onDelete(slot), onLogout()}
+export function showLobby(ctx) {
+  $("login-page").hidden = true;
+  $("game-page").hidden = true;
+  $("lobby-page").hidden = false;
+  $("lobby-user").textContent = ctx.username || "";
+  const grid = $("lobby-grid");
+  grid.innerHTML = "";
+  for (const item of ctx.slots) {
+    const cell = document.createElement("div");
+    cell.className = "lobby-slot";
+    if (item.slot === ctx.currentSlot) cell.classList.add("current");
+    if (item.save) {
+      const s = item.save;
+      const hairId = s.appearance === "long" ? "longhair" : "shorthair";
+      const entry = ASSET_MAP.chars.hair[hairId];
+      const bg = entry && USE_SPRITES
+        ? `background-image:url('${assetPath(entry[1])}');`
+        + `background-size:${96 * 9 * 1.5}px ${64 * 1.5}px;`
+        + `background-position:${-32 * 1.5}px ${-16 * 1.5}px;` : "";
+      cell.classList.add("occupied");
+      cell.innerHTML = `
+        ${item.slot === ctx.currentSlot ? '<span class="lobby-current-tag">上次游玩</span>' : ""}
+        <div class="lobby-slot-head">
+          <span class="lobby-avatar" style="${bg}"></span>
+          <div>
+            <div class="lobby-name">${escHtml(s.player_name)}</div>
+            <div class="lobby-sub">第 ${s.day} 天 · ${escHtml(s.season)}</div>
+          </div>
+        </div>
+        <div class="lobby-meta">金币 ${s.gold} · ${s.updated_at || ""}</div>
+        <button type="button" class="btn-slot-del" title="删除该存档">×</button>`;
+      const main = document.createElement("div");
+      main.className = "lobby-slot-main";
+      cell.prepend(main); // 整格可点（删除按钮除外）
+    } else {
+      cell.innerHTML = `
+        <div class="lobby-empty">＋<span>新开档</span></div>
+        <button type="button" class="btn-slot-del" title="删除该存档" hidden>×</button>`;
+    }
+    const del = cell.querySelector(".btn-slot-del");
+    if (del && item.save) {
+      del.addEventListener("click", (e) => { e.stopPropagation(); ctx.onDelete(item.slot); });
+    }
+    cell.addEventListener("click", () => ctx.onEnter(item.slot));
+    grid.appendChild(cell);
+  }
 }
 
 export function showAuthError(msg) {
@@ -319,7 +371,12 @@ export function initUI(hotbar) {
   $("inp-pass").addEventListener("keydown", (e) => {
     if (e.key === "Enter") submit("login");
   });
+  // 游戏内"退出"：回存档大厅（保留登录态，不触发任何游戏结算）
   $("btn-logout").addEventListener("click", () => {
+    window.dispatchEvent(new CustomEvent("lobby:return"));
+  });
+  // 大厅"退出登录"
+  $("btn-lobby-logout").addEventListener("click", () => {
     clearToken();
     window.dispatchEvent(new CustomEvent("auth:logout"));
   });

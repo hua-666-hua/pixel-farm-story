@@ -30,6 +30,18 @@
   </div>
 
   <!-- 游戏页：canvas 游戏层 + DOM HUD 覆盖层 -->
+  <div id="lobby-page" hidden>
+    <div class="lobby-wrap">
+      <div class="lobby-top">
+        <h1>存档大厅</h1>
+        <div class="lobby-top-right">
+          <span id="lobby-user"></span>
+          <button id="btn-lobby-logout" type="button">退出登录</button>
+        </div>
+      </div>
+      <div id="lobby-grid" class="lobby-grid"></div>
+    </div>
+  </div>
   <div id="game-page" hidden>
     <div class="game-wrap">
       <canvas id="game" width="960" height="600"></canvas>

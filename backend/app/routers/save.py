@@ -34,6 +34,10 @@ def read_save(current_user: dict = Depends(get_current_user),
     if "farm_deco" not in maps:
         farm_deco_service.ensure_farm_deco(maps)
         changed = True
+    # M30 向后兼容：旧存档无 village_deco 字段时按默认布局生成并落库
+    if "village_deco" not in maps:
+        farm_deco_service.ensure_village_deco(maps)
+        changed = True
     if changed:
         save.maps = maps
         db.commit()

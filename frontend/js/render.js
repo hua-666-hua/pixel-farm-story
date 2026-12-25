@@ -191,9 +191,9 @@ function collectTrees(map) {
       const scale = t.stage === "sapling" ? (scales[t.sapling_stage] || 0.45) : 1;
       list.push({ col: t.x, row: t.y, stage: t.stage, scale, base: (t.y + 1) * TILE });
     }
-    if (map.name === "farm") {
-      for (const d of grove.deco) { // 农场装饰树（静态成年树，随存档持久化）
-        if (d.kind === "tree") {
+    if (map.name === "farm" || map.name === "village") {
+      for (const d of grove.deco) { // 场景装饰树（静态成年树，随存档持久化）
+        if (d.kind === "tree" && (d.map || "farm") === map.name) {
           list.push({ col: d.x, row: d.y, stage: "grown", scale: 1, base: (d.y + 1) * TILE });
         }
       }
@@ -307,10 +307,11 @@ function drawGroveGround(ctx, map) {
   }
 }
 
-// ===== 农场空白装饰（M26）：灌木/石块/花丛地面层（树在树层绘制），不可交互 =====
+// ===== 场景空白装饰（M26 农场 / M30 村庄）：灌木/石块/花丛地面层（树在树层绘制），不可交互 =====
 function drawFarmDeco(ctx, map) {
-  if (map.name !== "farm") return;
+  if (map.name !== "farm" && map.name !== "village") return;
   for (const d of grove.deco) {
+    if ((d.map || "farm") !== map.name) continue; // 按所属地图绘制
     if (d.kind === "tree") continue; // 装饰树走统一树层（collectTrees）
     const px = d.x * TILE - camera.x;
     const py = d.y * TILE - camera.y;

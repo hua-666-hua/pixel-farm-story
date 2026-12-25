@@ -51,7 +51,7 @@ ok = (code == 200 and body.get("day") == 1 and body.get("period") == "day"
       and all(v == 0 for v in body.get("favor", {}).values())
       and set(body.get("favor", {}).keys()) <= {"pi_ye", "lao_liu", "ke_lin",
                                                 "ai_yi", "lily", "shen_qing"}
-      and set(body.get("maps", {}).keys()) == {"farm", "village", "grove", "farm_deco"}
+      and set(body.get("maps", {}).keys()) == {"farm", "village", "grove", "farm_deco", "village_deco"}
       and body["maps"]["farm"]["tiles"] == []
       and set(body["maps"]["farm_deco"].keys()) == {"items"}
       and body.get("player_pos") == {"map": "farm", "x": 200, "y": 150}

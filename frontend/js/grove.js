@@ -22,7 +22,11 @@ export function setGroveFromSave(maps, names) {
   grove.trees = (g.trees || []).map((t) => ({ ...t, map: t.map || "grove" }));
   grove.forage = (g.forage || []).map((f) => ({ ...f, map: "grove" }));
   grove.drops = (g.drops || []).map((d) => ({ ...d, map: d.map || "grove" }));
-  grove.deco = ((maps && maps.farm_deco) || {}).items || [];
+  // M30：农场 + 村庄两图装饰共用一个列表，条目带 map 字段（旧档缺省按 farm）
+  grove.deco = [
+    ...(((maps && maps.farm_deco) || {}).items || []).map((d) => ({ ...d, map: d.map || "farm" })),
+    ...(((maps && maps.village_deco) || {}).items || []).map((d) => ({ ...d, map: d.map || "village" })),
+  ];
   if (names) grove.names = names;
 }
 
@@ -51,7 +55,7 @@ function rebuildSolids() {
     else add(t.map || "grove", t.x, t.y);
   }
   for (const d of grove.deco) {
-    if (d.kind !== "flower") add("farm", d.x, d.y); // 花丛仅视觉，不挡路
+    if (d.kind !== "flower") add(d.map || "farm", d.x, d.y); // 花丛仅视觉，不挡路
   }
 }
 

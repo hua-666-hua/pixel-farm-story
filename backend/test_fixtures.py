@@ -51,7 +51,7 @@ def reset_test02_save(with_seeds: bool = False, inventory: list | None = None,
                 "UPDATE saves SET day=1, period='day', gold=%s, tutorial_done=0, "
                 "player_map='farm', player_x=200, player_y=150, "
                 "tool_levels=%s, inventory=%s, favor=%s, tasks='[]', "
-                "maps=%s, last_sleep_at=NULL WHERE user_id=%s",
+                "maps=%s, last_sleep_at=NULL, appearance='short' WHERE user_id=%s",
                 (gold,
                  '{"hoe": 1, "can": 1}',
                  json.dumps(inventory),

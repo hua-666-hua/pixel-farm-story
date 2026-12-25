@@ -237,6 +237,10 @@ async function doFaint() {
 
 // 过天结算收尾：时钟复位 → 黑屏"第 X 天" → 刷新存档
 function finishDayTransition(resp) {
+  // 过日结算响应自带最新 maps（耕地退化/生长/浇水重置已结算）：
+  // 立即重建瓦片与树林渲染，不依赖下方二次 getSave（其失败会导致视觉残留旧 tilled）
+  setTilesFromSave(resp.maps);
+  setGroveFromSave(resp.maps, world.itemNames);
   handleNewlyUnlocked(resp.newly_unlocked); // 任务三：过天结算成就（金币/好感/过冬/全作物）
   clock.elapsed = 0;
   clock.nightSeconds = 0;
@@ -608,12 +612,19 @@ async function loadLobby() {
   }
 }
 
-// 选槽进入游戏：空槽由后端按初始状态新建，并强制播放开场登记流程
+// 选槽进入游戏：空槽由后端按初始状态新建，并强制播放开场登记流程。
+// enterSeq 互斥：快速连点/演出期间返回大厅时，旧的进入链路作废，
+// 防止旧槽的 getSave 后返回覆盖新槽瓦片（前端视觉与后端状态不一致的根源）
+let enterSeq = 0;
+
 async function enterSlot(slot) {
+  const seq = ++enterSeq;
   try {
     const resp = await selectSave(slot);
+    if (seq !== enterSeq) return; // 期间已切到其他槽/回大厅，放弃本次进入
     const isNewSlot = resp.save == null; // 空槽 = 新开局
     const save = await getSave();
+    if (seq !== enterSeq) return; // 再次校验：getSave 返回时用户意图可能已变
     await startGame(save, isNewSlot);
   } catch (err) {
     toast(`进入存档失败：${err.message}`);
@@ -635,6 +646,7 @@ async function removeSlot(slot) {
 // 游戏内"退出"回大厅（保留登录态，不触发任何游戏结算）
 function backToLobby() {
   running = false;
+  ++enterSeq; // 作废仍在飞的 enterSlot 链路
   closePanel();
   loadLobby();
 }

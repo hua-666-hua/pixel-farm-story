@@ -30,10 +30,12 @@ export function setGrowDays(map) {
 }
 
 export function setTilesFromSave(maps) {
-  farm.tiles = {};
-  for (const t of (maps.farm && maps.farm.tiles) || []) {
-    farm.tiles[`${t.x},${t.y}`] = { ...t };
+  // 先构建完整快照再整体替换：任何 applySave/槽位切换后瓦片渲染完全重建，无内存残影
+  const next = {};
+  for (const t of (maps && maps.farm && maps.farm.tiles) || []) {
+    next[`${t.x},${t.y}`] = { ...t };
   }
+  farm.tiles = next;
 }
 
 export function setInventory(inventory) {

@@ -9,6 +9,8 @@ class User(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     username = Column(String(32), unique=True, nullable=False, index=True)
     password_hash = Column(String(128), nullable=False)
+    # 多存档大厅：上次游玩的存档槽（1~10，默认 1）
+    current_slot = Column(Integer, nullable=False, default=1)
     created_at = Column(DateTime, server_default=func.now())
 
 
@@ -16,9 +18,12 @@ class Save(Base):
     """一人一份的云存档；金币/背包/好感度/任务/瓦片/天数均为服务端字段。"""
 
     __tablename__ = "saves"
+    __table_args__ = (UniqueConstraint("user_id", "slot", name="uq_save_user_slot"),)
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, unique=True, nullable=False, index=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    # 多存档槽（1~10）：旧行迁移为 slot=1
+    slot = Column(Integer, nullable=False, default=1)
 
     day = Column(Integer, nullable=False, default=1)
     period = Column(String(8), nullable=False, default="day")  # day / night
@@ -41,6 +46,8 @@ class Save(Base):
     tasks = Column(JSON, nullable=False, default=list)
     # 成就（任务三）：已达成 [{"id", "day"}]；结算点幂等追加
     achievements = Column(JSON, nullable=False, default=list)
+    # 最后游玩时间（大厅摘要展示；随任意存档写入自动更新）
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
     # 稀疏存储：仅记录与默认状态不同的地块，缺省瓦片视为 locked
     maps = Column(JSON, nullable=False,
                   default=lambda: {"farm": {"tiles": []}, "village": {"tiles": []}})
@@ -52,10 +59,13 @@ class ChatSession(Base):
     """（用户, NPC）独立对话会话；messages 不含系统指令，成对追加（M12）。"""
 
     __tablename__ = "chat_sessions"
-    __table_args__ = (UniqueConstraint("user_id", "npc_id", name="uq_session_user_npc"),)
+    __table_args__ = (UniqueConstraint("user_id", "npc_id", "slot",
+                                       name="uq_session_user_npc_slot"),)
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, nullable=False, index=True)
+    # 对话记录按存档槽隔离（多存档大厅）
+    slot = Column(Integer, nullable=False, default=1)
     npc_id = Column(String(16), nullable=False, index=True)
     messages = Column(JSON, nullable=False, default=list)  # [{"role", "content"}]
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())

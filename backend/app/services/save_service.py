@@ -5,7 +5,10 @@ import re
 
 from sqlalchemy.orm import Session
 
-from ..db.models import Save
+from ..db.models import Save, User
+
+# 多存档大厅：槽位上限
+MAX_SLOTS = 10
 
 # 稀疏瓦片的默认状态与默认玩家出生点
 DEFAULT_TILE_STATE = "locked"
@@ -20,10 +23,29 @@ PLAYER_NAME_PATTERN = re.compile(r"^[^<>\"'\\/\|?*\x00-\x1f]{1,8}$")
 INITIAL_INVENTORY = [{"item_id": "radish_seed", "count": 10}]
 
 
+def current_slot(db: Session, user_id: int) -> int:
+    """当前槽位（users.current_slot，默认 1）。"""
+    user = db.query(User).filter(User.id == user_id).first()
+    return (user.current_slot if user else 1) or 1
+
+
+def select_slot(db: Session, user_id: int, slot: int) -> None:
+    """切换当前槽位（大厅选槽）。"""
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is not None:
+        user.current_slot = slot
+        db.commit()
+
+
 def get_or_create_save(db: Session, user_id: int) -> Save:
-    save = db.query(Save).filter(Save.user_id == user_id).first()
+    """按 (user_id, 当前槽) 定位存档；空槽进入时按初始状态新建。"""
+    slot = current_slot(db, user_id)
+    save = (db.query(Save)
+            .filter(Save.user_id == user_id, Save.slot == slot)
+            .first())
     if save is None:
-        save = Save(user_id=user_id, inventory=copy.deepcopy(INITIAL_INVENTORY))
+        save = Save(user_id=user_id, slot=slot,
+                    inventory=copy.deepcopy(INITIAL_INVENTORY))
         db.add(save)
         db.commit()
         db.refresh(save)
@@ -44,6 +66,7 @@ def save_to_dict(save: Save) -> dict:
         "inventory": save.inventory,
         "favor": save.favor,
         "tasks": save.tasks,
+        "achievements": save.achievements or [],
         "maps": save.maps,
     }
 
@@ -105,6 +128,38 @@ def update_client_fields(db: Session, save: Save, data: dict) -> None:
         else:
             raise ValueError("player2_pos 必须为 null 或 {map,x,y} 对象")
     db.commit()
+
+
+def slot_summary(save: Save | None) -> dict | None:
+    """大厅槽位摘要（无存档返回 None）。season 由天数推导（纯展示）。"""
+    if save is None:
+        return None
+    cfg = load_world_config().get("season") or {}
+    names = cfg.get("names") or ["春", "夏", "秋", "冬"]
+    per = cfg.get("days_per_season") or 7
+    season = names[(max(save.day, 1) - 1) // per % len(names)]
+    return {
+        "player_name": save.player_name or "新农夫",
+        "appearance": save.appearance or "short",
+        "day": save.day,
+        "gold": save.gold,
+        "period": save.period,
+        "season": season,
+        "updated_at": save.updated_at.isoformat(sep=" ", timespec="seconds")
+        if save.updated_at else None,
+    }
+
+
+def list_slot_saves(db: Session, user_id: int) -> dict:
+    """大厅数据：10 个槽位摘要 + 当前槽 + 账号名。"""
+    saves = {s.slot: s for s in
+             db.query(Save).filter(Save.user_id == user_id).all()}
+    user = db.query(User).filter(User.id == user_id).first()
+    slots = []
+    for slot in range(1, MAX_SLOTS + 1):
+        slots.append({"slot": slot, "save": slot_summary(saves.get(slot))})
+    return {"slots": slots, "current_slot": current_slot(db, user_id),
+            "username": user.username if user else ""}
 
 
 def load_world_config() -> dict:

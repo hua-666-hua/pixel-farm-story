@@ -42,12 +42,13 @@ def grant_milestones(save, npc_id: str, cfg: dict | None = None) -> list[dict]:
     """好感跨过里程碑阈值时一次性发放金币（每 NPC 每档仅一次，幂等）。"""
     cfg = cfg or load_world_config()
     points = save.favor.get(npc_id, 0)
-    claimed = memory_service.milestone_claimed(save.user_id, npc_id)
+    claimed = memory_service.milestone_claimed(save.user_id, npc_id, save.slot)
     granted = []
     for m in cfg.get("favor_milestones", []):
         if points >= m["threshold"] and m["threshold"] not in claimed:
             save.gold += m["gold"]
-            memory_service.record_milestone(save.user_id, npc_id, m["threshold"])
+            memory_service.record_milestone(save.user_id, npc_id, m["threshold"],
+                                            slot=save.slot)
             granted.append(m)
     return granted
 

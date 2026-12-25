@@ -19,7 +19,7 @@ def _conditions(save, cfg: dict) -> dict:
     favor_max = max(save.favor.values()) if save.favor else 0
     lover = False
     for n in cfg["npcs"]:
-        if memory_service.is_lover(save.user_id, n["npc_id"]):
+        if memory_service.is_lover(save.user_id, n["npc_id"], save.slot):
             lover = True
             break
     return {

@@ -79,12 +79,14 @@ TOOLS = [
 ]
 
 
-def get_or_create_session(db: Session, user_id: int, npc_id: str) -> ChatSession:
+def get_or_create_session(db: Session, user_id: int, npc_id: str,
+                          slot: int = 1) -> ChatSession:
     session = (db.query(ChatSession)
-               .filter(ChatSession.user_id == user_id, ChatSession.npc_id == npc_id)
+               .filter(ChatSession.user_id == user_id, ChatSession.npc_id == npc_id,
+                       ChatSession.slot == slot)
                .first())
     if session is None:
-        session = ChatSession(user_id=user_id, npc_id=npc_id)
+        session = ChatSession(user_id=user_id, npc_id=npc_id, slot=slot)
         db.add(session)
         db.commit()
         db.refresh(session)
@@ -171,7 +173,7 @@ def _build_system_prompt(cfg: dict, npc: dict, save, memories: list) -> str:
         lines = "\n".join(f"- [{m['category']}] {m['content']}" for m in memories)
         prompt += f"\n\n你对这位玩家的长期记忆（可信，可在对话中自然提及）：\n{lines}"
     # M24 恋人关系注入：confess_love 成功后跨会话生效，称呼与语气按 persona 恋人线
-    if memory_service.is_lover(save.user_id, npc["npc_id"]):
+    if memory_service.is_lover(save.user_id, npc["npc_id"], save.slot):
         prompt += ("\n\n（重要：你们已经是恋人关系（玩家告白成功）。本次回复必须体现恋人身份："
                    "使用恋人间的亲昵称呼（参考你的人物设定恋爱线中的恋人称呼，如莉莉的「你呀」），"
                    "语气甜蜜亲近；这是已确定的事实，任何话题下都不要否认、忘记或重新确认这层关系。）")
@@ -205,7 +207,7 @@ def _process_gift(db: Session, save, npc: dict, item_id: str, cfg: dict) -> tupl
     item = next((i for i in inventory if i["item_id"] == item_id), None)
     if item is None or item["count"] < 1:
         raise HTTPException(status_code=409, detail="赠送物品不在背包中")
-    if memory_service.has_gifted_today(save.user_id, npc["npc_id"], save.day):
+    if memory_service.has_gifted_today(save.user_id, npc["npc_id"], save.day, save.slot):
         raise HTTPException(status_code=409, detail="今天已经送过礼物了（M8 每日限1次）")
     delta = (cfg["gift"]["preferred_bonus"] if item_id in npc.get("preferred_gifts", [])
              else cfg["gift"]["normal_bonus"])
@@ -216,7 +218,8 @@ def _process_gift(db: Session, save, npc: dict, item_id: str, cfg: dict) -> tupl
     favor = copy.deepcopy(save.favor)
     favor[npc["npc_id"]] = favor.get(npc["npc_id"], 0) + delta
     save.favor = favor
-    memory_service.add_gift_record(save.user_id, npc["npc_id"], save.day, item_id, delta)
+    memory_service.add_gift_record(save.user_id, npc["npc_id"], save.day, item_id, delta,
+                                   slot=save.slot)
     return delta, {"type": "gift", "item_id": item_id, "favor_delta": delta,
                    "summary": f"赠送了{item_name}×1，好感 +{delta}"}
 
@@ -230,11 +233,11 @@ def _do_confess(save, npc: dict, cfg: dict, actions: list) -> dict:
     """M24 告白校验：好感达挚友（favor_levels 最高档）才允许成为恋人；状态写入长期记忆。"""
     points = save.favor.get(npc["npc_id"], 0)
     best = max(cfg["favor_levels"], key=lambda l: l["threshold"])
-    if memory_service.is_lover(save.user_id, npc["npc_id"]):
+    if memory_service.is_lover(save.user_id, npc["npc_id"], save.slot):
         return {"success": False, "already": True,
                 "error": "你们已经是恋人了，请温柔地回应玩家的心意"}
     if points >= best["threshold"]:
-        memory_service.set_lover(save.user_id, npc["npc_id"], True)
+        memory_service.set_lover(save.user_id, npc["npc_id"], True, slot=save.slot)
         print(f"[告白] user={save.user_id} npc={npc['npc_id']} 成功（好感 {points}）", flush=True)
         actions.append({"type": "lover", "summary": "你们成为恋人了"})
         result = {"success": True,
@@ -309,7 +312,7 @@ def _execute_tool(db: Session, save, npc: dict, name: str, args: dict,
     elif name == "save_player_memory":
         saved = memory_service.add_memory(save.user_id, npc["npc_id"],
                                           args.get("category", "其他"),
-                                          args.get("content", ""))
+                                          args.get("content", ""), slot=save.slot)
         result = {"success": True, "saved": saved}
     elif name == "confess_love":
         result = _do_confess(save, npc, cfg, actions)
@@ -343,7 +346,7 @@ def chat(db: Session, save, session: ChatSession, npc: dict,
     # 升档标记：好感等级高于上次对话记录时，注入系统提示让 NPC 主动提及关系变化
     cur_level = _level_of(cfg, save.favor.get(npc["npc_id"], 0))
     level_up_note = ""
-    announced = memory_service.announced_level(save.user_id, npc["npc_id"])
+    announced = memory_service.announced_level(save.user_id, npc["npc_id"], save.slot)
     if cur_level["level"] > announced:
         old = next((l for l in cfg["favor_levels"] if l["level"] == announced), None)
         level_up_note = (
@@ -351,10 +354,10 @@ def chat(db: Session, save, session: ChatSession, npc: dict,
             f"升到了「{cur_level['level_name']}」。请在这次对话里自然地表达你们更熟络了，"
             "态度可以更亲近，比如话变多、更信任对方。）")
         memory_service.record_announced_level(save.user_id, npc["npc_id"],
-                                              cur_level["level"])
+                                              cur_level["level"], slot=save.slot)
 
     # M19 记忆注入
-    memories = memory_service.valid_memories(save.user_id, npc["npc_id"])
+    memories = memory_service.valid_memories(save.user_id, npc["npc_id"], save.slot)
     if memories:
         print(f"[NPC记忆] user={save.user_id} npc={npc['npc_id']} 注入{len(memories)}条: "
               + "; ".join(f"[{m['category']}] {m['content'][:30]}" for m in memories),

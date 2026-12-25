@@ -88,6 +88,17 @@
 
 ## 2. 存档接口（3 个）
 
+### 2.0 存档大厅（多存档槽位）
+
+> 每用户最多 10 个存档槽。迁移 007：`saves.slot`（唯一约束 user_id+slot，旧行迁移为 slot=1）、`users.current_slot`（默认 1）、`chat_sessions.slot`（对话记录按槽隔离）。
+
+| 编号 | 接口 | 权限 | 说明 |
+|------|------|------|------|
+| 2.0.1 | `GET /api/saves` | 登录后 | 大厅：返回 `{"slots": [{"slot": 1, "save": 摘要\|null}, ...共 10 个], "current_slot": 上次游玩槽, "username": 账号名}`；摘要含 `player_name/appearance/day/gold/period/season/updated_at`（季节由天数推导），无存档为 `null` |
+| 2.0.2 | `POST /api/saves/select` | 登录后 | 选槽：body `{"slot": 1}`（1~10 校验，非法 `422`），写入 `users.current_slot`，返回 `{"slot", "save": 摘要\|null}`；此后所有游戏接口隐式作用于该槽（签名不变）。空槽进入游戏时按初始状态新建存档 |
+| 2.0.3 | `DELETE /api/saves/{slot}` | 登录后 | 删除指定槽存档（槽位保留，进入时按空槽新建）；无存档 `404`，非法槽位 `422` |
+| 2.0.4 | 隔离约定 | — | 每槽独立：农场/背包/金币/好感/任务/成就/玩家名与形象随 `saves.slot` 隔离；长期记忆/送礼记录/里程碑/恋人状态按记忆文件 `{user}_s{slot}_{npc}.json` 隔离（旧命名 `{user}_{npc}.json` 按 slot=1 兼容读取）；对话记录按 `chat_sessions.slot` 隔离 |
+
 ### 2.1 读取存档
 
 | 项目 | 内容 |

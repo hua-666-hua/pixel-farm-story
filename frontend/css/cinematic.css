@@ -346,66 +346,129 @@
   color: #e8dcc0;
 }
 
-/* ---- 成就图鉴网格（任务三） ---- */
-.ach-progress {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: #b9ad8f;
+/* ---- 成就图鉴网格（任务三，M34 美化：徽章 + 进度条 + 悬停描述） ---- */
+.ach-bar {
+  margin: 2px 0 14px;
+  height: 12px;
+  border: 1px solid #5a4726;
+  border-radius: 6px;
+  background: #1c222e;
+  overflow: hidden;
+}
+.ach-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #b8860b, #ffd75e);
+  box-shadow: 0 0 8px rgba(255, 215, 94, 0.45);
+  transition: width 0.4s ease;
 }
 .ach-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 10px;
 }
 .ach-cell {
-  padding: 10px 12px;
-  border: 1px solid #5a4726;
-  border-radius: 6px;
-  background: rgba(28, 34, 46, 0.6);
-  min-height: 74px;
-}
-.ach-cell.locked {
-  opacity: 0.55;
-  filter: grayscale(1);
-}
-.ach-cell-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #ffd75e;
+  border-radius: 6px;
+  background: rgba(34, 41, 54, 0.85);
+  box-shadow: inset 0 0 8px rgba(255, 215, 94, 0.12);
+  min-height: 60px;
 }
-.ach-badge {
+.ach-cell.locked {
+  border-color: #3a4152;
+  background: rgba(24, 29, 38, 0.6);
+  box-shadow: none;
+}
+/* 徽章图标底座 */
+.ach-icon {
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffe89a, #ffd75e 45%, #b8860b);
-  color: #3a2c14;
-  font-size: 14px;
+  border: 2px solid #ffd75e;
+  background: radial-gradient(circle at 35% 30%, #2e3850, #1a2030);
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
-.ach-cell.locked .ach-badge {
-  background: #3a4152;
-  color: #6a7286;
+.ach-icon img,
+.ach-sprite {
+  image-rendering: pixelated;
+  display: block;
+}
+.ach-icon img { width: 30px; height: 30px; object-fit: contain; }
+.ach-cell.locked .ach-icon img,
+.ach-cell.locked .ach-sprite {
+  filter: grayscale(1) brightness(0.5);
+}
+/* 纯 CSS 图形：金币 / 雪花 */
+.ach-icon.coin {
+  background: radial-gradient(circle at 35% 30%, #ffe89a, #ffd75e 45%, #b8860b);
+  position: relative;
+}
+.ach-icon.coin::after {
+  content: "¥";
+  font-size: 18px;
+  font-weight: bold;
+  color: #7a5a10;
+}
+.ach-icon.coin-big { transform: scale(1.12); border-color: #ffe89a; }
+.ach-icon.snowflake {
+  background: radial-gradient(circle at 35% 30%, #dff1ff, #9fc8e8 50%, #5a86ab);
+  position: relative;
+}
+.ach-icon.snowflake::after {
+  content: "❄";
+  font-size: 18px;
+  color: #2c4a66;
+}
+.ach-cell.locked .ach-icon.coin,
+.ach-cell.locked .ach-icon.snowflake {
+  filter: grayscale(1) brightness(0.6);
+}
+.ach-cell-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .ach-name {
   font-size: 13px;
   color: #ffd75e;
+  white-space: nowrap;
 }
 .ach-cell.locked .ach-name {
   color: #8f96a8;
 }
+/* 描述默认两行截断，悬停卡片经 title 提示显示完整描述 */
 .ach-desc {
-  margin: 6px 0 0;
+  margin: 0;
   font-size: 11px;
-  line-height: 1.5;
+  line-height: 1.4;
   color: #c9bfa4;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ach-cell:hover .ach-desc {
+  color: #ffffff;
+}
+.ach-cell.locked .ach-desc {
+  color: #6a7286;
 }
 .ach-date {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: 10px;
-  color: #8f866f;
+  color: #f2c14e;
+}
+.ach-cell.locked .ach-date {
+  color: #555f74;
 }
 .cin-banner .cin-letter {
   text-shadow: 0 0 18px rgba(232, 182, 76, 0.75), 0 2px 0 #3a2c14;

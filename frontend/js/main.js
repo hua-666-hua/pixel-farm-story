@@ -673,6 +673,11 @@ function handleNewlyUnlocked(list) {
 window.addEventListener("achv:unlocked", (e) => handleNewlyUnlocked(e.detail));
 
 function openAchievements() {
+  // 再次点击可收起（面板开着时 toggle 关闭）
+  if (!document.getElementById("panel-modal").hidden) {
+    closePanel();
+    return;
+  }
   openPanel("成就图鉴", () => {
     const done = {};
     for (const a of state.achievements) done[a.id] = a.day;

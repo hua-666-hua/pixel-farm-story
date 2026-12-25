@@ -119,7 +119,14 @@ button {
   display: flex;
   align-items: center;
   gap: 14px;
+  flex-wrap: wrap;
   pointer-events: none;
+}
+
+/* HUD 内可交互元素恢复指针事件（否则被 canvas 截获点击） */
+#hud button {
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 #hud span {
@@ -426,6 +433,12 @@ button {
   display: flex;
   flex-direction: column;
   text-align: left;
+}
+
+/* 面板内容区可滚动（任务栏/成就图鉴等长列表） */
+#panel-body {
+  overflow-y: auto;
+  min-height: 0;
 }
 
 .panel-head {

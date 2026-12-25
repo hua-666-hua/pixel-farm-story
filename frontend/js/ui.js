@@ -581,23 +581,53 @@ export function renderBackpackPanel(items, ctx) {
 
 // ===== 成就图鉴（任务三）：网格 12 格，已达成亮起+达成日期，未达成灰色剪影+描述 =====
 // cfg: [{id,name,desc}]（world config.achievements）；done: {id: day}（存档 achievements）
+// ===== 成就图鉴：像素徽章网格（图标复用现有 UI 素材） =====
+// img = assets 下图片路径；bg = tileset sprite 切片 [url, x, y, w, h]；cls = 纯 CSS 图形
+const ACH_ICONS = {
+  first_till: { img: "crops/soil_01.png" },            // 破土 → 翻土幼苗
+  first_harvest: { img: "crops/radish_05.png" },       // 第一份收成 → 成熟果实
+  gold_100: { cls: "coin" },                            // 小有积蓄 → 金币
+  gold_300: { cls: "coin coin-big" },                   // 家底殷实 → 大金币
+  favor_friend: { img: "crops/sunflower_05.png" },     // 新朋友 → 向日葵
+  favor_best: { img: "ui/icons/expression_chat.png" }, // 挚友 → 聊天气泡
+  lover: { img: "ui/icons/expression_love.png" },      // 有情人 → 爱心气泡
+  first_tree: { bg: ["tileset/tileset.png", 67, 342, 26, 34] }, // 植树人 → 树贴图
+  ore_pickup: { img: "crops/ore.png" },                 // 采矿者 → 矿石
+  first_task: { img: "crops/seeds_generic.png" },      // 村里人 → 任务奖励种子
+  survive_winter: { cls: "snowflake" },                 // 冬去春来 → 雪花
+  all_crops: { img: "crops/pumpkin_05.png" },          // 农人图鉴 → 南瓜
+};
+
+function achIconHtml(id) {
+  const ic = ACH_ICONS[id];
+  if (!ic) return `<span class="ach-icon coin">★</span>`;
+  if (ic.img) return `<span class="ach-icon"><img src="assets/sunnyside/${ic.img}" alt=""></span>`;
+  if (ic.bg) {
+    const [u, x, y, w, h] = ic.bg;
+    return `<span class="ach-icon"><i class="ach-sprite" style="background-image:url(assets/sunnyside/${u});background-position:-${x}px -${y}px;width:${w}px;height:${h}px"></i></span>`;
+  }
+  return `<span class="ach-icon ${ic.cls}"></span>`;
+}
+
 export function renderAchievementsPanel(cfg, done) {
   const list = cfg || [];
   const count = list.filter((a) => done[a.id] != null).length;
+  const pct = list.length ? Math.round((count / list.length) * 100) : 0;
+  $("panel-title").textContent = `成就图鉴 ${count} / ${list.length}`;
   const cells = list.map((a) => {
     const day = done[a.id];
     const locked = day == null;
-    return `<div class="ach-cell${locked ? " locked" : ""}">
-      <div class="ach-cell-head">
-        <span class="ach-badge">${locked ? "?" : "★"}</span>
+    return `<div class="ach-cell${locked ? " locked" : ""}" title="${escHtml(a.desc)}">
+      ${achIconHtml(a.id)}
+      <div class="ach-cell-main">
         <span class="ach-name">${escHtml(a.name)}</span>
+        <span class="ach-desc">${escHtml(a.desc)}</span>
+        <span class="ach-date">${locked ? "未达成" : `第 ${day} 天达成`}</span>
       </div>
-      <p class="ach-desc">${escHtml(a.desc)}</p>
-      ${locked ? "" : `<p class="ach-date">第 ${day} 天达成</p>`}
     </div>`;
   });
   $("panel-body").innerHTML = `
-    <div class="ach-progress">进度 ${count} / ${list.length}</div>
+    <div class="ach-bar"><i style="width:${pct}%"></i></div>
     <div class="ach-grid">${cells.join("")}</div>`;
 }
 

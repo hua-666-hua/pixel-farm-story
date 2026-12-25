@@ -5,7 +5,7 @@ import { farmAction } from "./api.js";
 import { toast, updateHotbar, isModalOpen } from "./ui.js";
 import { playFirstHarvestBanner } from "./cinematic.js";
 
-// 手持栏 6 格（数字键 1-6）
+// 手持栏（数字键 1-9）：工具 + 作物种子 + 三树种子（树种遗传，扩格并保持图标清晰）
 export const HOTBAR = [
   { kind: "tool", id: "hoe",   name: "锄头",     color: "#8a6a45" },
   { kind: "tool", id: "can",   name: "水壶",     color: "#4a90d9" },
@@ -13,7 +13,10 @@ export const HOTBAR = [
   { kind: "seed", id: "potato_seed",  name: "土豆种子", product: "potato",  color: "#c98a4b" },
   { kind: "seed", id: "tomato_seed",  name: "番茄种子", product: "tomato",  color: "#d9453a" },
   { kind: "seed", id: "pumpkin_seed", name: "南瓜种子", product: "pumpkin", color: "#e88a2a" },
-  { kind: "seed", id: "tree_seed", name: "树种", product: null, color: "#4a7d3e" }, // M25 树林种植
+  // 三树种子（M25+树种遗传）：手持哪种就种出哪品种树
+  { kind: "seed", id: "tree_seed_maple",  name: "枫树种子",   icon: "@generated/fr_seed_maple.png",  color: "#c0483a" },
+  { kind: "seed", id: "tree_seed_sprout", name: "青冠树种子", icon: "@generated/fr_seed_sprout.png", color: "#4a7d3e" },
+  { kind: "seed", id: "tree_seed_oak",    name: "橡树种子",   icon: "@generated/fr_seed_oak.png",    color: "#8a6a45" },
 ];
 
 export const farm = {

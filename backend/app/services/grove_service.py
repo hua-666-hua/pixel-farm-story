@@ -3,7 +3,7 @@
 状态全部存 save.maps["grove"]（JSON 列，向后兼容：缺失时按初始布局随机生成）：
 {
   "next_id": int,
-  "trees": [{"id", "map": "grove|farm", "x", "y",
+  "trees": [{"id", "map": "grove|farm", "species": "maple|sprout|oak", "x", "y",
              "stage": "sapling|grown|old|withered",
              "sapling_stage": 0..stages-1, "days_in_stage": n, "life_left": n}],
   "forage": [{"id", "x", "y", "item"}],          # 每日刷新的采集物（只在树林）
@@ -86,11 +86,52 @@ def _new_id(grove: dict) -> int:
     return nid
 
 
+# ===== 树种遗传（视觉定稿）：三树种 maple|sprout|oak，旧档无 species 按 oak =====
+SPECIES = ("maple", "sprout", "oak")
+LEGACY_TREE_SEED = "tree_seed"
+
+
+def _tree_species_map(cfg: dict) -> dict:
+    return _cfg_grove(cfg).get("tree_species", {})
+
+
+def _seed_cfg_by_species(cfg: dict, species: str) -> dict | None:
+    return _tree_species_map(cfg).get(species)
+
+
+def _species_of_tree(tree: dict) -> str:
+    """树实体树种；旧存档无字段按橡树（向后兼容）。"""
+    sp = tree.get("species", "oak")
+    return sp if sp in SPECIES else "oak"
+
+
+def _species_by_item(cfg: dict, item_id: str) -> str | None:
+    """item_id → 树种；旧 tree_seed 按橡树兼容。"""
+    for sp, sc in _tree_species_map(cfg).items():
+        if sc["item_id"] == item_id:
+            return sp
+    if item_id == LEGACY_TREE_SEED:
+        return "oak"
+    return None
+
+
+def _seed_limit(cfg: dict, item_id: str) -> int | None:
+    """item_id 对应树种子堆叠上限（含旧 tree_seed）。"""
+    sp = _species_by_item(cfg, item_id)
+    if sp is None:
+        return None
+    sc = _seed_cfg_by_species(cfg, sp)
+    if sc is not None:
+        return sc["stack_limit"]
+    return _cfg_grove(cfg).get("tree_seed", {}).get("stack_limit")
+
+
 def _make_tree(x: int, y: int, stage: str, cfg: dict, grove: dict,
-               map_name: str = "grove") -> dict:
+               map_name: str = "grove", species: str = "oak") -> dict:
     g = _cfg_grove(cfg)
     life = random.randint(g["grown_life_days"]["min"], g["grown_life_days"]["max"])
-    return {"id": _new_id(grove), "map": map_name, "x": x, "y": y, "stage": stage,
+    return {"id": _new_id(grove), "map": map_name, "species": species,
+            "x": x, "y": y, "stage": stage,
             "sapling_stage": 0, "days_in_stage": 0,
             "life_left": life if stage == "grown" else 0}
 
@@ -110,11 +151,13 @@ def ensure_grove(maps: dict) -> dict:
     for _ in range(random.randint(g["initial"]["grown_min"], g["initial"]["grown_max"])):
         pos = _rand_free_tile(cfg, grove, "grove", min_gap=gap)
         if pos:
-            grove["trees"].append(_make_tree(pos[0], pos[1], "grown", cfg, grove))
+            grove["trees"].append(_make_tree(pos[0], pos[1], "grown", cfg, grove,
+                                             species=random.choice(SPECIES)))
     for _ in range(random.randint(g["initial"]["sapling_min"], g["initial"]["sapling_max"])):
         pos = _rand_free_tile(cfg, grove, "grove", min_gap=gap)
         if pos:
-            grove["trees"].append(_make_tree(pos[0], pos[1], "sapling", cfg, grove))
+            grove["trees"].append(_make_tree(pos[0], pos[1], "sapling", cfg, grove,
+                                             species=random.choice(SPECIES)))
     refresh_forage(cfg, grove)
     maps["grove"] = grove
     return grove
@@ -193,12 +236,13 @@ def settle_day(maps: dict, cfg: dict) -> None:
                 pos = _rand_free_tile(cfg, grove, tmap, min_gap=g.get("min_tree_gap", 2))
                 if pos:
                     grove["trees"].append(_make_tree(pos[0], pos[1], "sapling", cfg, grove,
-                                                     map_name=tmap))
+                                                     map_name=tmap,
+                                                     species=random.choice(SPECIES)))
                 continue  # 不进入 surviving
         surviving.append(tree)
 
-        # 成年/老树 25% 概率在 5×5 邻域空地掉落 1 个树种（每天全局限 3 个），
-        # 树种落在树所在区域（树林或农场林角）内
+        # 成年/老树 25% 概率在 5×5 邻域空地掉落 1 个树种子（每天全局限 3 个），
+        # 品种随母树（树种遗传），落在树所在区域（树林或农场林角）内
         if tree["stage"] in ("grown", "old") and dropped_seeds < g["seed_drop"]["daily_cap"] \
                 and random.random() < g["seed_drop"]["chance"]:
             area = _area_of(cfg, _tree_map(tree))
@@ -212,8 +256,10 @@ def settle_day(maps: dict, cfg: dict) -> None:
                     if (x, y) == (tree["x"], tree["y"]) or not _in_area(area, x, y) \
                             or (x, y) in occupied:
                         continue
+                    seed_cfg = _seed_cfg_by_species(cfg, _species_of_tree(tree))
+                    item_id = seed_cfg["item_id"] if seed_cfg else LEGACY_TREE_SEED
                     grove["drops"].append({"id": _new_id(grove), "map": _tree_map(tree),
-                                           "x": x, "y": y, "item": g["tree_seed"]["item_id"]})
+                                           "x": x, "y": y, "item": item_id})
                     dropped_seeds += 1
                     break
 
@@ -226,9 +272,10 @@ def grove_payload(save) -> dict:
     return ensure_grove(copy.deepcopy(save.maps))
 
 
-def plant(db: Session, save, x: int, y: int) -> dict:
-    """种树：手持树种、目标为可种树区域（树林/农场林角）内的空草地格
-    → 消耗 1 个树种生成新树苗。
+def plant(db: Session, save, x: int, y: int, item_id: str | None = None) -> dict:
+    """种树：手持树种子、目标为可种树区域（树林/农场林角）内的空草地格
+    → 消耗 1 个树种子生成对应树种的树苗（树种遗传：item_id 决定 species，
+    旧 item_id=tree_seed 兼容按橡树）。
 
     防围堵：拒绝在玩家当前格及其上下左右四邻格种树（树干占格碰撞，
     贴身种树会把玩家困死），只允许隔一格以外。
@@ -248,20 +295,24 @@ def plant(db: Session, save, x: int, y: int) -> dict:
         pcol, prow = save.player_x // 32, save.player_y // 32  # tile=32px
         if abs(x - pcol) + abs(y - prow) <= 1:
             raise HTTPException(status_code=409, detail="离自己太近，没法种")
+    # 树种子按请求 item_id 反查树种；缺省/旧 tree_seed 兼容按橡树
+    species = _species_by_item(cfg, item_id or LEGACY_TREE_SEED)
+    if species is None:
+        raise HTTPException(status_code=422, detail="未知树种种子")
     maps = copy.deepcopy(save.maps)
     grove = ensure_grove(maps)
     if (x, y) in _occupied(grove, target_map):
         raise HTTPException(status_code=409, detail="该位置已被占用")
-    seed_cfg = _cfg_grove(cfg)["tree_seed"]
     inventory = copy.deepcopy(save.inventory)
-    item = next((i for i in inventory if i["item_id"] == seed_cfg["item_id"]), None)
+    item = next((i for i in inventory if i["item_id"] == item_id), None)
     if item is None or item["count"] < 1:
-        raise HTTPException(status_code=409, detail="树种不足")
+        raise HTTPException(status_code=409, detail="树种子不足")
     item["count"] -= 1
     if item["count"] == 0:
         inventory.remove(item)
     save.inventory = inventory
-    grove["trees"].append(_make_tree(x, y, "sapling", cfg, grove, map_name=target_map))
+    grove["trees"].append(_make_tree(x, y, "sapling", cfg, grove,
+                                     map_name=target_map, species=species))
     save.maps = maps
     new = achievements_service.evaluate(save, cfg, extra={"first_tree"})  # 种树结算
     db.commit()
@@ -269,7 +320,7 @@ def plant(db: Session, save, x: int, y: int) -> dict:
 
 
 def pickup(db: Session, save, kind: str, entity_id: int) -> dict:
-    """拾取：kind = forage（采集物）| drops（落地树种/木材）。堆叠上限在树种侧校验。"""
+    """拾取：kind = forage（采集物）| drops（落地树种子/木材）。堆叠上限在树种子侧校验。"""
     if kind not in ("forage", "drops"):
         raise HTTPException(status_code=422, detail="拾取类型非法")
     cfg = load_world_config()
@@ -279,15 +330,13 @@ def pickup(db: Session, save, kind: str, entity_id: int) -> dict:
     idx = next((i for i, e in enumerate(entities) if e["id"] == entity_id), None)
     if idx is None:
         raise HTTPException(status_code=409, detail="该物品已不在了")
-    cfg_g = _cfg_grove(cfg)
     item_id = entities[idx]["item"]
     inventory = copy.deepcopy(save.inventory)
     existing = next((i for i in inventory if i["item_id"] == item_id), None)
-    if item_id == cfg_g["tree_seed"]["item_id"]:
-        limit = cfg_g["tree_seed"]["stack_limit"]
-        if existing and existing["count"] + 1 > limit:
-            raise HTTPException(status_code=409,
-                                detail=f"树种已达堆叠上限（{limit}），先去种几棵吧")
+    limit = _seed_limit(cfg, item_id)  # 仅树种子有堆叠上限（按品种，含旧 tree_seed）
+    if limit is not None and existing and existing["count"] + 1 > limit:
+        raise HTTPException(status_code=409,
+                            detail=f"树种子已达堆叠上限（{limit}），先去种几棵吧")
     entity = entities.pop(idx)
     if existing is None:
         inventory.append({"item_id": item_id, "count": 1})

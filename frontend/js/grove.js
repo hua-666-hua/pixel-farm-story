@@ -9,9 +9,9 @@ import { HOTBAR, farm, itemCount, setInventory, updateHotbarFor } from "./farm.j
 import { toast } from "./ui.js";
 
 export const grove = {
-  trees: [],   // [{id,map,x,y,stage,sapling_stage,days_in_stage,life_left}]
+  trees: [],   // [{id,map,species,x,y,stage,sapling_stage,days_in_stage,life_left}]（species 旧档缺省按 oak）
   forage: [],  // [{id,x,y,item}]（只在树林）
-  drops: [],   // [{id,map,x,y,item}]
+  drops: [],   // [{id,map,x,y,item}]（item 含三树种子 tree_seed_*）
   deco: [],    // 农场装饰 [{x,y,kind}]（kind: bush|stone|flower|tree）
   names: {},   // item_id -> 显示名（来自 config grove）
 };
@@ -97,7 +97,7 @@ function nearestPickable() {
 export function plantTarget() {
   if (player.map !== "grove" && player.map !== "farm") return null;
   const held = HOTBAR[farm.toolIndex];
-  if (!held || held.id !== "tree_seed") return null;
+  if (!held || !held.id.startsWith("tree_seed")) return null; // 三树种子（含旧 tree_seed）
   const pcol = Math.floor(player.x / TILE);
   const prow = Math.floor(player.y / TILE);
   const col = pcol + { up: 0, down: 0, left: -2, right: 2 }[player.facing];
@@ -145,8 +145,9 @@ export async function tryGroveAction() {
   }
   const target = plantTarget();
   if (target) {
+    const held = HOTBAR[farm.toolIndex]; // 手持哪种种子的 item_id 决定树种遗传
     try {
-      const resp = await grovePlant(target.col, target.row);
+      const resp = await grovePlant(target.col, target.row, held.id);
       applyGrove(resp.grove);
       setInventory(resp.inventory); // 消耗 1 个树种
       toast("种下了一棵树苗");
@@ -159,7 +160,9 @@ export async function tryGroveAction() {
     }
     return;
   }
-  if (player.map === "grove" && itemCount("tree_seed") > 0) {
+  if (player.map === "grove"
+      && HOTBAR.some((s) => s.kind === "seed" && s.id.startsWith("tree_seed")
+          && itemCount(s.id) > 0)) {
     toast("这里不能种树（要种在树林内的空草地上）");
   }
 }

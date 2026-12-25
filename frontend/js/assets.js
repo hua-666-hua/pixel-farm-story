@@ -38,14 +38,30 @@ export const ASSET_MAP = {
     fencePost: ["@Tilesets/Fences.png", 0, 48, 16, 16],
   },
 
-  // 立物/装饰（[file, sx, sy, sw, sh]）：树/花/草丛/石块/灌木换 Sprout；路牌木箱保留 Sunnyside
+  // 立物/装饰（[file, sx, sy, sw, sh]）：路牌木箱保留 Sunnyside；花/草丛/石块/灌木换 Sprout。
+  // props.tree 仅存档装饰树（farm_deco/village_deco）继续使用；存档树实体按 trees 表三树种绘制
   props: {
-    tree: ["@Objects/Basic Grass Biom things 1.png", 16, 0, 24, 30],  // 宽冠整树
+    tree: ["@Objects/Basic Grass Biom things 1.png", 16, 0, 24, 30],  // 宽冠整树（装饰树用）
     sign: ["tileset/tileset.png", 192, 248, 16, 24],   // 木箱替代路牌
     flower: ["@Objects/Basic Grass Biom things 1.png", 96, 32, 8, 8], // 黄花
     tuft: ["@Objects/Basic Grass Biom things 1.png", 112, 64, 8, 8],  // 绿叶丛
     stone: ["@Objects/Basic Grass Biom things 1.png", 80, 64, 16, 16], // 石块
     bush: ["@Objects/Basic Grass Biom things 1.png", 0, 48, 16, 16],  // 圆灌木
+  },
+
+  // 三树种整树（视觉定稿，generated/fr_tree_*.png 脚本导出；旧档无 species 按 oak）：
+  // maple=FarmRPG 枫树 40×48 / sprout=Sprout 青冠树 24×30 / oak=Sunnyside 橡树 26×34
+  trees: {
+    maple:  ["@generated/fr_tree_maple.png", 0, 0, 40, 48],
+    sprout: ["@generated/fr_tree_sprout.png", 0, 0, 24, 30],
+    oak:    ["@generated/fr_tree_oak.png", 0, 0, 26, 34],
+  },
+
+  // 三树种种子的落地/手持图标（seeds_generic 调色副本，脚本生成）
+  seedIcons: {
+    maple:  "@generated/fr_seed_maple.png",
+    sprout: "@generated/fr_seed_sprout.png",
+    oak:    "@generated/fr_seed_oak.png",
   },
 
   // 完整建筑：商店=中屋E、铁匠铺=拱门谷仓F（透空拱门已补深色门口阴影，见
@@ -197,6 +213,8 @@ export function loadSprites() {
   started = true;
   for (const t of Object.values(ASSET_MAP.tiles)) makeImage(t[0]);
   for (const p of Object.values(ASSET_MAP.props)) makeImage(p[0]);
+  for (const t of Object.values(ASSET_MAP.trees)) makeImage(t[0]);
+  for (const f of Object.values(ASSET_MAP.seedIcons)) makeImage(f);
   for (const b of Object.values(ASSET_MAP.buildings)) makeImage(b[0]);
   makeImage(ASSET_MAP.chars.baseWalk[0]);
   makeImage(ASSET_MAP.chars.baseIdle[0]);

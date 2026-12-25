@@ -12,6 +12,7 @@ router = APIRouter(prefix="/api/grove", tags=["小树林"])
 class PlantRequest(BaseModel):
     x: int
     y: int
+    item_id: str | None = None  # 树种子 item_id（决定树种；缺省/旧 tree_seed 按橡树）
 
 
 class PickupRequest(BaseModel):
@@ -24,7 +25,7 @@ def plant(body: PlantRequest,
           current_user: dict = Depends(get_current_user),
           db: Session = Depends(get_db)):
     save = save_service.get_or_create_save(db, current_user["id"])
-    return grove_service.plant(db, save, body.x, body.y)
+    return grove_service.plant(db, save, body.x, body.y, body.item_id)
 
 
 @router.post("/pickup")

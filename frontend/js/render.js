@@ -229,7 +229,10 @@ function collectTrees(map) {
     for (const t of grove.trees) {
       if ((t.map || "grove") !== map.name) continue; // 树实体按所属地图绘制（M26 农场林角）
       const scale = t.stage === "sapling" ? (scales[t.sapling_stage] || 0.45) : 1;
-      list.push({ col: t.x, row: t.y, stage: t.stage, scale, base: (t.y + 1) * TILE });
+      // 树种遗传：species 缺省（旧存档）按橡树 oak；静态 TREE 瓦片/装饰树不带 species，
+      // 走 props.tree（青冠树切片，维持原村庄观感）
+      list.push({ col: t.x, row: t.y, stage: t.stage, scale,
+                  species: t.species || "oak", base: (t.y + 1) * TILE });
     }
     if (map.name === "farm" || map.name === "village") {
       for (const d of grove.deco) { // 场景装饰树（静态成年树，随存档持久化）
@@ -247,9 +250,12 @@ function drawOneTree(ctx, t) {
   const px = t.col * TILE - camera.x;
   const py = t.row * TILE - camera.y;
   if (px < -80 || px > VIEW_W + 80 || py < -100 || py > VIEW_H + 80) return;
-  // 底边对齐格底，整体按 scale 缩放（树苗约 45%，随长档可见变大）
-  const dw = Math.round(48 * t.scale);
-  const dh = Math.round(60 * t.scale);
+  // 三树种贴图（maple 40×48 / sprout 24×30 / oak 26×34）：等比宽、统一成年显示高 64px，
+  // 底边对齐格底，整体按 scale 缩放（树苗三档随长档可见变大）
+  const entry = (t.species && ASSET_MAP.trees[t.species]) || ASSET_MAP.props.tree;
+  const sw = entry[3], sh = entry[4];
+  const dh = Math.round(64 * t.scale);
+  const dw = Math.round((sw / sh) * 64 * t.scale);
   const dx = px + Math.round((TILE - dw) / 2);
   const dy = py + TILE - dh;
   ctx.save();
@@ -258,7 +264,7 @@ function drawOneTree(ctx, t) {
   } else if (t.stage === "withered") {
     ctx.filter = "grayscale(0.8) sepia(0.3) brightness(0.72)"; // 枯树灰褐
   }
-  const ok = drawEntry(ctx, ASSET_MAP.props.tree, dx, dy, dw, dh);
+  const ok = drawEntry(ctx, entry, dx, dy, dw, dh);
   ctx.restore();
   if (!ok) {
     ctx.fillStyle = t.stage === "withered" ? "#6e6255" : "#3e7d3e";
@@ -301,8 +307,11 @@ function drawForageIcon(ctx, item, cx, cy) {
     ctx.fillRect(cx - 2, y - 5, 3, 7);
     return;
   }
-  if (item === "tree_seed") {
-    // 树种：小种子袋（通用种子贴图优先）
+  if (item === "tree_seed" || item.startsWith("tree_seed_")) {
+    // 树种子：三品种调色图标（旧 tree_seed 用通用种子贴图）
+    const sp = item.startsWith("tree_seed_") ? item.slice(10) : null;
+    const icon = sp && ASSET_MAP.seedIcons[sp];
+    if (icon && drawEntry(ctx, [icon, 0, 0, 11, 10], cx - 8, y - 9, 16, 16)) return;
     if (drawEntry(ctx, [ASSET_MAP.ui.seed, 0, 0, 16, 16], cx - 8, y - 9, 16, 16)) return;
     ctx.fillStyle = "#a05a2d";
     ctx.beginPath();

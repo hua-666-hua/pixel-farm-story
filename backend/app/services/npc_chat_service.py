@@ -45,7 +45,7 @@ TOOLS = [
     {"type": "function", "function": {
         "name": "give_gift",
         "description": "玩家在对话中当面把某件可送礼物品送给你时调用（农产品如 radish/potato；"
-                       "采集物如 sunflower/wood/stone/ore。树种 tree_seed 不可作为礼物）"
+                       "采集物如 sunflower/wood/stone/ore。树种子 tree_seed_* 不可作为礼物）"
                        "好感度由系统按偏好表确定，你只负责回应",
         "parameters": {"type": "object",
                        "properties": {"item_id": {"type": "string", "description": "赠送的物品ID，如 radish"}},

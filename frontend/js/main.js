@@ -48,17 +48,21 @@ async function loadWorldConfig() {
   for (const n of world.cfg.npcs) world.npcNames[n.npc_id] = n.name;
   initNpcs(world.cfg.npcs); // NPC 走动实体（日程/坐标来自配置）
   setGrowDays(Object.fromEntries(world.cfg.crops.map((c) => [c.crop_id, c.grow_days])));
-  // M25 树林物品名（树种 + 采集物），供背包/商店/拾取提示显示
+  // M25 树林物品名（三树种子 + 采集物），供背包/商店/拾取提示显示
   const g = world.cfg.grove || {};
-  if (g.tree_seed) world.itemNames[g.tree_seed.item_id] = g.tree_seed.name;
+  for (const sc of Object.values(g.tree_species || {})) {
+    world.itemNames[sc.item_id] = sc.name;
+  }
+  if (g.tree_seed) world.itemNames[g.tree_seed.item_id] = g.tree_seed.name; // 旧档兼容
   for (const f of (g.forage && g.forage.items) || []) {
     world.itemNames[f.item_id] = f.name;
   }
-  // M26 可送礼物品集合：4 种农产品 + 采集物（向日葵/木材/石头/矿石），树种除外
-  const seedId = g.tree_seed && g.tree_seed.item_id;
+  // M26 可送礼物品集合：4 种农产品 + 采集物（向日葵/木材/石头/矿石），树种子除外
+  const seedIds = new Set(Object.values(g.tree_species || {}).map((sc) => sc.item_id));
+  if (g.tree_seed) seedIds.add(g.tree_seed.item_id);
   world.giftIds = world.cfg.crops.map((c) => c.crop_id)
     .concat(((g.forage && g.forage.items) || []).map((f) => f.item_id))
-    .filter((id) => id !== seedId);
+    .filter((id) => !seedIds.has(id));
 }
 
 // ===== 前端时钟：白天 40 秒 → 夜晚停表（不再自动过天，天数只在睡觉时+1，M21） =====

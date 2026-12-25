@@ -59,8 +59,8 @@ def sell(db: Session, save, item_id: str, count: int) -> dict:
             new = achievements_service.evaluate(save, cfg)  # 卖出结算：金币类成就
             db.commit()
             return {"gold": save.gold, "inventory": save.inventory, "newly_unlocked": new}
-        if item_id == cfg.get("grove", {}).get("tree_seed", {}).get("item_id"):
-            raise HTTPException(status_code=409, detail="树种不可出售，拿去树林种下吧")
+        if item_id.startswith("tree_seed"):  # 树种子（三品种 + 旧 tree_seed）均不可出售
+            raise HTTPException(status_code=409, detail="树种子不可出售，拿去树林种下吧")
         raise HTTPException(status_code=404, detail="物品不存在")
     if count <= 0:
         raise HTTPException(status_code=422, detail="数量非法")

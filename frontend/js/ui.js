@@ -172,7 +172,7 @@ export function buildHotbar(hotbar) {
     slot.className = "slot";
     slot.dataset.index = i;
     slot.innerHTML = `<span class="key">${i + 1}</span>`
-      + iconHtml(item.kind === "seed" ? ASSET_MAP.ui.seed : null, item.color) + `<br>`
+      + iconHtml(item.icon || (item.kind === "seed" ? ASSET_MAP.ui.seed : null), item.color) + `<br>`
       + `<span class="slot-name">${item.name}</span>`
       + `<span class="count"></span>`;
     bar.appendChild(slot);

@@ -68,6 +68,11 @@
     "initial": {"grown_min": 6, "grown_max": 8, "sapling_min": 4, "sapling_max": 6},
     "seed_drop": {"chance": 0.25, "radius": 2, "daily_cap": 3},
     "tree_seed": {"item_id": "tree_seed", "name": "树种", "stack_limit": 20},
+    "tree_species": {
+      "maple":  {"item_id": "tree_seed_maple",  "name": "枫树种子",   "stack_limit": 20},
+      "sprout": {"item_id": "tree_seed_sprout", "name": "青冠树种子", "stack_limit": 20},
+      "oak":    {"item_id": "tree_seed_oak",    "name": "橡树种子",   "stack_limit": 20}
+    },
     "forage": {
       "daily_min": 6, "daily_max": 8,
       "ore_daily": {"min": 1, "max": 2},

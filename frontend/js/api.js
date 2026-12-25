@@ -130,9 +130,9 @@ export function upgradeTool(toolId) {
   return apiFetch("/api/game/upgrade", { method: "POST", auth: true, body: { tool_id: toolId } });
 }
 
-// ===== 小树林（M25）：种树 / 拾取 =====
-export function grovePlant(x, y) {
-  return apiFetch("/api/grove/plant", { method: "POST", auth: true, body: { x, y } });
+// ===== 小树林（M25）：种树 / 拾取（item_id 决定树种遗传） =====
+export function grovePlant(x, y, itemId) {
+  return apiFetch("/api/grove/plant", { method: "POST", auth: true, body: { x, y, item_id: itemId } });
 }
 
 export function grovePickup(kind, id) {

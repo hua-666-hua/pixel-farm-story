@@ -28,19 +28,15 @@ export function cinematicActive() {
   return openingEl !== null;
 }
 
-// 立绘样式：idle 条带第 0 帧的 32×32 源区放大（帧宽 96，条带 864×64）
+// 立绘样式：Sprout 小人下向站立帧（generated/portrait_*.png，64×64 已放大）
 function portraitStyle(hairId, size) {
-  const entry = ASSET_MAP.chars.hair[hairId];
-  const idle = entry ? entry[1] : null;
-  const px = size || 96; // 展示边长（32×32 源区 × 3）
-  if (!idle) {
-    return `width:${px}px;height:${px}px;background:#3b6fd9;`;
-  }
-  const k = px / 32;
+  const px = size || 96; // 展示边长
+  // 登记形象二选一：short → 原色立绘；long → 紫红偏色立绘
+  const file = hairId === "longhair" || hairId === "longhair_silverwhite"
+    ? "@generated/portrait_long.png" : "@generated/portrait_short.png";
   return `width:${px}px;height:${px}px;`
-    + `background-image:url('${assetPath(idle)}');`
-    + `background-size:${96 * 9 * k}px ${64 * k}px;`
-    + `background-position:${-32 * k}px ${-16 * k}px;`;
+    + `background-image:url('${assetPath(file)}');`
+    + `background-size:100% 100%;image-rendering:pixelated;`;
 }
 
 function removeAfter(el, ms, onDone) {

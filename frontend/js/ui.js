@@ -12,10 +12,10 @@ function iconHtml(iconPath, fallbackColor) {
   return fallbackColor ? `<span class="swatch" style="background:${fallbackColor}"></span>` : "";
 }
 
-// 作物 → 成熟果实贴图路径（番茄用 beetroot 贴图替代）
+// 作物 → 成熟果实贴图路径（Sprout generated 调色副本）
 function cropIconPath(cropId) {
   const key = ASSET_MAP.cropKeyOf[cropId];
-  return key ? `crops/${key}_05.png` : null;
+  return key ? `@generated/crops/${key}_05.png` : null;
 }
 
 const $ = (id) => document.getElementById(id);
@@ -50,11 +50,10 @@ export function showLobby(ctx) {
     if (item.save) {
       const s = item.save;
       const hairId = s.appearance === "long" ? "longhair" : "shorthair";
-      const entry = ASSET_MAP.chars.hair[hairId];
-      const bg = entry && USE_SPRITES
-        ? `background-image:url('${assetPath(entry[1])}');`
-        + `background-size:${96 * 9 * 1.5}px ${64 * 1.5}px;`
-        + `background-position:${-32 * 1.5}px ${-16 * 1.5}px;` : "";
+      // 大厅小像：Sprout 登记立绘（短发原色 / 长发紫红偏色）
+      const bg = USE_SPRITES
+        ? `background-image:url('${assetPath(hairId === "longhair" ? "@generated/portrait_long.png" : "@generated/portrait_short.png")}');`
+        + `background-size:100% 100%;image-rendering:pixelated;` : "";
       cell.classList.add("occupied");
       cell.innerHTML = `
         ${item.slot === ctx.currentSlot ? '<span class="lobby-current-tag">上次游玩</span>' : ""}
@@ -648,23 +647,20 @@ function escHtml(s) {
   }[c]));
 }
 
-// 对话面板头像：NPC idle 第 0 帧（身体+头发双层）贴图；贴图未就绪回退色块字母
+// 对话面板头像：Sprout 小人下向站立帧（NPC 调色副本）；贴图未就绪回退色块字母
 function drawChatAvatar(npc) {
   const el = document.getElementById("chat-avatar");
   if (!el) return;
-  const baseImg = sprite(ASSET_MAP.chars.baseIdle[0]);
-  if (!baseImg) return; // 贴图未就绪/加载失败：保留色块字母回退
-  const hairEntry = ASSET_MAP.chars.hair[ASSET_MAP.hairOf[npc.npc_id]];
-  const hairImg = hairEntry ? sprite(hairEntry[1]) : null;
+  const sp = ASSET_MAP.chars.sprout;
+  const img = sprite((ASSET_MAP.chars.sproutSheets[npc.npc_id] || sp.sheet)[0]);
+  if (!img) return; // 贴图未就绪/加载失败：保留色块字母回退
   const cv = document.createElement("canvas");
   cv.width = 96;
   cv.height = 96;
   cv.className = "chat-avatar-img";
   const actx = cv.getContext("2d");
   actx.imageSmoothingEnabled = false;
-  const [sx0, sy0, sw, sh] = ASSET_MAP.chars.srcRect;
-  actx.drawImage(baseImg, sx0, sy0, sw, sh, 0, 0, 96, 96); // idle 第 0 帧
-  if (hairImg) actx.drawImage(hairImg, sx0, sy0, sw, sh, 0, 0, 96, 96);
+  actx.drawImage(img, sp.originX, sp.originY, sp.frameW, sp.frameH, 0, 0, 96, 96); // 下向站立帧
   el.textContent = "";
   el.appendChild(cv);
 }

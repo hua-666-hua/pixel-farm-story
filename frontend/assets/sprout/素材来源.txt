@@ -1,0 +1,18 @@
+素材来源记录
+============
+
+1. Sprout Lands —— 作者 Cup Nooble（itch.io 免费素材包）
+   - 位置：frontend/assets/sprout/（Tilesets/、Characters/、Objects/ 原包；
+     generated/ 为本项目派生：人物调色副本、湿土、作物六阶段与登记立绘，均由原包切片调色生成）
+   - 用途（第一轮换装）：地表（草地/水面动画/犁地干湿/路净土+木板点缀/栅栏）、
+     玩家与全部 NPC 小人（四向 4 帧行走）、作物六阶段（萝卜/玉米原生，
+     番茄=玉米偏红、南瓜=萝卜偏橙）、植被装饰（树/灌木/石块/花/草丛）
+   - 授权标注（README 顶部）：Assets - Sprout Lands - By : Cup Nooble
+
+2. Sunnyside World —— 作者 aamatniekss（本项目原有主素材包）
+   - 位置：frontend/assets/sunnyside/
+   - 本轮保留：全部建筑（buildings/）、路牌木箱、矿石图标 crops/ore.png、
+     UI 图标（expression_chat/love 等）
+
+生成脚本（一次性，不入库）：调色用 HSV 偏色（按 NPC 主题色：
+皮爷银灰/老刘灰黑/克林红棕/艾姨银白/莉莉金/沈青蓝）。

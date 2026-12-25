@@ -4,39 +4,48 @@
 export const USE_SPRITES = true;
 
 const BASE = "assets/sunnyside/";
+const SPROUT_BASE = "assets/sprout/";
 
-// 拼素材绝对路径（供 UI 面板 <img> 使用）
+// 拼素材绝对路径（供 UI 面板 <img> 使用）；"@xx" 前缀指向 Sprout Lands 素材
 export function assetPath(p) {
-  return BASE + p;
+  return p.startsWith("@") ? SPROUT_BASE + p.slice(1) : BASE + p;
+}
+
+// 立物/装饰/瓦片切割坐标（16px 素材格）
+function resolvePath(p) {
+  return assetPath(p);
 }
 
 // 所有贴图路径与切割坐标集中于此（16px 素材格；tile 切割均为 16×16）
+// "@xx" 路径 = Sprout Lands 素材（frontend/assets/sprout/），其余相对 Sunnyside
 export const ASSET_MAP = {
-  // 地面瓦片（tileset.png 1024×1024，[sx, sy] 起点，16×16）
+  // 地面瓦片：Sprout Lands（草地/水/犁地/净土）
   tiles: {
-    grass: ["tileset/tileset.png", 56, 72],
-    water: ["tileset/tileset.png", 176, 176],
-    road:  ["tileset/tileset.png", 248, 60],
-    plaza: ["tileset/tileset.png", 264, 60],
-    field: ["tileset/tileset.png", 312, 60],
-    dirt:  ["tileset/tileset.png", 160, 88],
-    // 木栅栏（农田边界，按四邻连接选片）：水平左端/中段/右端、竖直上端/中段(十字)/下端、孤立立柱
-    fenceHL:   ["tileset/tileset.png", 16, 256, 16, 16],
-    fenceH:    ["tileset/tileset.png", 32, 256, 16, 16],
-    fenceHR:   ["tileset/tileset.png", 96, 256, 16, 16],
-    fenceVT:   ["tileset/tileset.png", 48, 240, 16, 16],
-    fenceV:    ["tileset/tileset.png", 48, 256, 16, 16],
-    fenceVB:   ["tileset/tileset.png", 48, 288, 16, 16],
-    fencePost: ["tileset/tileset.png", 64, 272, 16, 16],
+    grass: ["@Tilesets/Grass.png", 0, 80, 16, 16],
+    water: ["@Tilesets/Water.png", 0, 0, 16, 16],
+    // 路/广场/田垄：Sprout 净土 + Paths 木板点缀叠加（drawGround）
+    road:  ["@Tilesets/Tilled_Dirt_v2.png", 0, 80, 16, 16],
+    plaza: ["@Tilesets/Tilled_Dirt_v2.png", 0, 80, 16, 16],
+    field: ["@Tilesets/Tilled_Dirt_v2.png", 0, 80, 16, 16],
+    dirt:  ["@Tilesets/Tilled_Dirt_v2.png", 0, 80, 16, 16],
+    // 木栅栏（农田边界，按四邻连接选片）：水平左端/中段/右端、竖直上端/中段/下端、孤立立柱
+    fenceHL:   ["@Tilesets/Fences.png", 16, 0, 16, 16],
+    fenceH:    ["@Tilesets/Fences.png", 32, 16, 16, 16],
+    fenceHR:   ["@Tilesets/Fences.png", 48, 0, 16, 16],
+    fenceVT:   ["@Tilesets/Fences.png", 0, 0, 16, 16],
+    fenceV:    ["@Tilesets/Fences.png", 0, 16, 16, 16],
+    fenceVB:   ["@Tilesets/Fences.png", 0, 32, 16, 16],
+    fencePost: ["@Tilesets/Fences.png", 0, 48, 16, 16],
   },
 
-  // 立物/装饰（[file, sx, sy, sw, sh]）
+  // 立物/装饰（[file, sx, sy, sw, sh]）：树/花/草丛/石块/灌木换 Sprout；路牌木箱保留 Sunnyside
   props: {
-    tree: ["tileset/tileset.png", 67, 342, 26, 34],    // 整棵树（树冠+树干完整单棵）
+    tree: ["@Objects/Basic Grass Biom things 1.png", 16, 0, 24, 30],  // 宽冠整树
     sign: ["tileset/tileset.png", 192, 248, 16, 24],   // 木箱替代路牌
-    flower: ["tileset/tileset.png", 18, 183, 8, 7],    // 花园/农田点缀·小花
-    tuft: ["tileset/tileset.png", 19, 166, 6, 5],      // 杂草丛
-    stone: ["tileset/tileset.png", 50, 198, 11, 8],    // 石子
+    flower: ["@Objects/Basic Grass Biom things 1.png", 96, 32, 8, 8], // 黄花
+    tuft: ["@Objects/Basic Grass Biom things 1.png", 112, 64, 8, 8],  // 绿叶丛
+    stone: ["@Objects/Basic Grass Biom things 1.png", 80, 64, 16, 16], // 石块
+    bush: ["@Objects/Basic Grass Biom things 1.png", 0, 48, 16, 16],  // 圆灌木
   },
 
   // 完整建筑：商店=中屋E、铁匠铺=拱门谷仓F（透空拱门已补深色门口阴影，见
@@ -91,6 +100,27 @@ export const ASSET_MAP = {
     srcRect: [32, 16, 32, 32],
     feetInSrc: 24,        // 脚底相对源区顶部的偏移
     scale: 3,
+
+    // ===== Sprout Lands 小人（第一轮全量启用）：四向各 4 帧，帧 16×16、间距 48 =====
+    sprout: {
+      sheet: ["@Characters/Basic Charakter Spritesheet.png"],
+      frameW: 16, frameH: 16, stride: 48, originX: 16, originY: 16,
+      rows: { down: 0, up: 1, left: 2, right: 3 }, // 行序：下/上/左/右（侧向原生朝向，无需翻转）
+      frames: 4,
+      feetInSrc: 15,   // 帧内脚底 y（16px 框）
+      scale: 3,        // 48px 显示高，与 Sunnyside 人物大小衔接
+      walkFps: 4,      // 步态序列播放速率（SEQ 4 步/循环）
+    },
+    // 人物 id → Sprout 整表调色副本（generated/char_*.png，脚本生成）
+    sproutSheets: {
+      player: ["@generated/char_player.png"],
+      pi_ye: ["@generated/char_pi_ye.png"],          // 皮爷·银灰
+      lao_liu: ["@generated/char_lao_liu.png"],      // 老刘·灰黑
+      ke_lin: ["@generated/char_ke_lin.png"],        // 克林·红棕
+      ai_yi: ["@generated/char_ai_yi.png"],          // 艾姨·银白
+      lily: ["@generated/char_lily.png"],            // 莉莉·金
+      shen_qing: ["@generated/char_shen_qing.png"],  // 沈青·蓝
+    },
   },
 
   // NPC 名 → 发型（玩家 = shorthair；NPC 用主题色调色副本）
@@ -101,15 +131,31 @@ export const ASSET_MAP = {
     lily: "lily_gold", shen_qing: "mophair",
   },
 
-  // 作物 6 阶段（crops/{name}_00~05.png）；番茄用 beetroot 贴图替代
-  cropKeyOf: { radish: "radish", potato: "potato", tomato: "beetroot", pumpkin: "pumpkin" },
+  // 作物 6 阶段（sprout/generated/crops/{name}_00~05.png，脚本生成）
+  // 萝卜/玉米（作土豆）用包内原生行；番茄=玉米偏红、南瓜=萝卜偏橙调色副本
+  cropKeyOf: { radish: "radish", potato: "corn", tomato: "corn_red", pumpkin: "radish_orange" },
 
-  // 土壤状态（16×12 整图）：_00 干土 / _01 湿土 / _03 干土+播种孔 / _04 湿土+播种孔
+  // 土壤状态（Sprout 犁地 16×16）：_00 干土（带斑）/ _01 湿土（调暗副本）
+  // _03/_04（有作物）同干湿底，作物贴图叠加覆盖
   soil: {
-    "00": ["crops/soil_00.png", 0, 0, 16, 12],
-    "01": ["crops/soil_01.png", 0, 0, 16, 12],
-    "03": ["crops/soil_03.png", 0, 0, 16, 12],
-    "04": ["crops/soil_04.png", 0, 0, 16, 12],
+    "00": ["@Tilesets/Tilled_Dirt_v2.png", 0, 96, 16, 16],
+    "01": ["@generated/tilled_wet.png", 0, 0, 16, 16],
+    "03": ["@Tilesets/Tilled_Dirt_v2.png", 0, 96, 16, 16],
+    "04": ["@generated/tilled_wet.png", 0, 0, 16, 16],
+  },
+
+  // ===== Sprout 专用：水面动画帧 / 路面木板点缀 =====
+  sprout: {
+    waterFrames: [
+      ["@Tilesets/Water.png", 0, 0, 16, 16],
+      ["@Tilesets/Water.png", 16, 0, 16, 16],
+      ["@Tilesets/Water.png", 32, 0, 16, 16],
+      ["@Tilesets/Water.png", 48, 0, 16, 16],
+    ],
+    pathBoards: [
+      ["@Objects/Paths.png", 0, 16, 16, 16],
+      ["@Objects/Paths.png", 0, 32, 16, 16],
+    ],
   },
 
   ui: {
@@ -127,7 +173,7 @@ function makeImage(path) {
   const img = new Image();
   img.onerror = () => { console.warn(`[assets] 贴图加载失败，回退色块: ${path}`); sprites.set(path, null); };
   img.onload = () => sprites.set(path, img);
-  img.src = BASE + path;
+  img.src = resolvePath(path);
   return img;
 }
 
@@ -143,9 +189,14 @@ export function loadSprites() {
     makeImage(walk);
     makeImage(idle);
   }
+  // Sprout 小人整表（含调色副本）
+  makeImage(ASSET_MAP.chars.sprout.sheet[0]);
+  for (const [file] of Object.values(ASSET_MAP.chars.sproutSheets)) makeImage(file);
+  for (const f of ASSET_MAP.sprout.waterFrames) makeImage(f[0]);
+  for (const b of ASSET_MAP.sprout.pathBoards) makeImage(b[0]);
   for (let i = 0; i < 6; i++) {
     for (const name of new Set(Object.values(ASSET_MAP.cropKeyOf))) {
-      makeImage(`crops/${name}_0${i}.png`);
+      makeImage(`@generated/crops/${name}_0${i}.png`);
     }
   }
   for (const [file] of Object.values(ASSET_MAP.soil)) makeImage(file);

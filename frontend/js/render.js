@@ -84,14 +84,26 @@ export function draw(ctx, map, night) {
 
       const key = GROUND_KEYS[t];
       if (t === T.FENCE) {
-        // 农田木栅栏（图集栅栏素材，按四邻连接自动选片）：草地底 + 栅栏切片
+        // 农田木栅栏（按四邻连接自动选片）：草地底 + 栅栏切片
         drawEntry(ctx, ASSET_MAP.tiles.grass, px, py, TILE, TILE);
         drawFence(ctx, map, col, row, px, py);
       } else if (key) {
         if (t === T.DIRT) {
           drawNaturalDirt(ctx, map, col, row, px, py);
+        } else if (t === T.WATER) {
+          // 水面 4 帧循环动画（Sprout Water.png）
+          const wf = Math.floor(performance.now() / 420) % ASSET_MAP.sprout.waterFrames.length;
+          drawEntry(ctx, ASSET_MAP.sprout.waterFrames[wf], px, py, TILE, TILE);
         } else {
           drawEntry(ctx, ASSET_MAP.tiles[key], px, py, TILE, TILE);
+          // 路/广场/田垄：净土上叠 Paths 木板点缀（确定性散布，木板小径质感）
+          if (t === T.ROAD || t === T.PLAZA || t === T.FIELD) {
+            const boards = ASSET_MAP.sprout.pathBoards;
+            if ((col * 7 + row * 5) % 3 !== 1) {
+              const b = boards[(col * 11 + row * 3) % boards.length];
+              drawEntry(ctx, b, px, py, TILE, TILE);
+            }
+          }
         }
         if (t === T.GARDEN) drawGardenFlower(ctx, col, row, px, py);
         // 农田区地皮辨识（栅栏内部）：偏棕罩色 + 稀疏土点；
@@ -236,8 +248,8 @@ function drawOneTree(ctx, t) {
   const py = t.row * TILE - camera.y;
   if (px < -80 || px > VIEW_W + 80 || py < -100 || py > VIEW_H + 80) return;
   // 底边对齐格底，整体按 scale 缩放（树苗约 45%，随长档可见变大）
-  const dw = Math.round(52 * t.scale);
-  const dh = Math.round(68 * t.scale);
+  const dw = Math.round(48 * t.scale);
+  const dh = Math.round(60 * t.scale);
   const dx = px + Math.round((TILE - dw) / 2);
   const dy = py + TILE - dh;
   ctx.save();
@@ -351,7 +363,8 @@ function drawFarmDeco(ctx, map) {
     } else if (d.kind === "flower") {
       drawGardenFlower(ctx, d.x, d.y, px, py);
     } else if (d.kind === "bush") {
-      // 灌木：无专用贴图 → 深浅两层绿色圆丛
+      // 灌木：Sprout 圆灌木贴图；失败回退深浅两层绿色圆丛
+      if (drawEntry(ctx, ASSET_MAP.props.bush, px + 2, py + 6, 28, 28)) continue;
       ctx.fillStyle = "#3e6b34";
       ctx.beginPath();
       ctx.arc(px + 16, py + 20, 11, 0, Math.PI * 2);
@@ -438,16 +451,16 @@ function drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow) {
         continue;
       }
       if (t.state === "tilled") {
-        // soil：无作物 00(干)/01(湿)，有作物 03(干)/04(湿)
+        // soil：无作物 00(干)/01(湿)，有作物 03(干)/04(湿)——Sprout 满格犁地
         const soilKey = t.crop ? (t.watered ? "04" : "03") : (t.watered ? "01" : "00");
-        if (!drawEntry(ctx, ASSET_MAP.soil[soilKey], px, py + 4, TILE, 24)) {
+        if (!drawEntry(ctx, ASSET_MAP.soil[soilKey], px, py, TILE, TILE)) {
           ctx.fillStyle = "#8a6a45";
           ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
         }
         if (t.watered) {
           // 湿土加深色湿渍，干/湿一眼可辨
           ctx.fillStyle = "rgba(30, 45, 90, 0.22)";
-          ctx.fillRect(px, py + 4, TILE, 24);
+          ctx.fillRect(px, py, TILE, TILE);
         }
         // 耕地退化预警：idle_days ≥ 2 叠加枯草点缀（"再不放着就荒了"）
         if (!t.crop && (t.idle_days || 0) >= 2) {
@@ -598,7 +611,7 @@ function drawCrop(ctx, t, px, py, bob) {
   const growDays = (farm.growDays && farm.growDays[t.crop]) || 0;
   const ratio = growDays > 0 ? Math.min(t.stage / growDays, 1) : 1;
   const idx = t.mature ? 5 : Math.min(5, Math.floor(ratio * 6));
-  const img = sprite(`crops/${key}_0${idx}.png`);
+  const img = sprite(`@generated/crops/${key}_0${idx}.png`);
   if (!img) return false;
   const dw = img.naturalWidth * 3;
   const dh = img.naturalHeight * 3;
@@ -630,29 +643,27 @@ function drawFacingHighlight(ctx, map) {
   }
 }
 
-// 人物双层精灵：身体层 + 头发层同帧叠加；条带默认朝右，左向水平翻转，上下复用侧面帧
-// 返回 false 表示贴图不可用（调用方回退色块小人）
+// 人物精灵：Sprout Lands 小人（四向 4 帧整表 + 调色副本区分角色）
+// 步态序列 [站立,左步,站立,右步]；返回 false 表示贴图不可用（调用方回退色块小人）
 function drawChar(ctx, x, y, facing, moving, animT, hairId) {
   const cfg = ASSET_MAP.chars;
-  const [sx0, sy0, sw, sh] = cfg.srcRect;
-  const S = cfg.scale;
-  const dw = sw * S;
-  const dh = sh * S;
-  const strip = moving ? cfg.baseWalk : cfg.baseIdle;
-  const frame = moving ? Math.floor(animT) % 8 : 0;
-  const baseImg = sprite(strip[0]);
-  const hairEntry = cfg.hair[hairId];
-  const hairImg = hairEntry ? sprite((moving ? hairEntry[0] : hairEntry[1])) : null;
-  const flip = facing === "left";
-  const fx = frame * 96;
+  const sp = cfg.sprout;
+  const sheetPath = (cfg.sproutSheets[hairId] || sp.sheet)[0];
+  const img = sprite(sheetPath);
+  if (!img) return false;
+  const row = sp.rows[facing] ?? sp.rows.down;
+  // 步态：站立-左步-站立-右步（原生 4 帧表按 [0,1,0,3] 播放更自然）
+  const SEQ = [0, 1, 0, 3];
+  const frame = moving ? SEQ[Math.floor(animT * sp.walkFps / 10) % 4] : 0;
+  const sx = sp.originX + frame * sp.stride;
+  const sy = sp.originY + row * sp.stride;
+  const S = sp.scale;
   const feetY = Math.round(y - camera.y) + 10; // 脚底与原色块小人足迹一致
-  const dx = Math.round(x - camera.x) - (48 - sx0) * S;
-  const dy = feetY - cfg.feetInSrc * S;
-  const ok = drawSprite(ctx, baseImg, fx + sx0, sy0, sw, sh, dx, dy, dw, dh, flip);
-  if (ok && hairImg) {
-    drawSprite(ctx, hairImg, fx + sx0, sy0, sw, sh, dx, dy, dw, dh, flip);
-  }
-  return ok;
+  const dx = Math.round(x - camera.x) - (sp.frameW / 2) * S;
+  const dy = feetY - sp.feetInSrc * S;
+  // Sprout 侧向行原生朝向即左右，无需翻转
+  return drawSprite(ctx, img, sx, sy, sp.frameW, sp.frameH, dx, dy,
+    sp.frameW * S, sp.frameH * S, false);
 }
 
 // 村庄 NPC：精灵（身体+头发）+ 主题色名牌；靠近时"按E对话"，可接任务头顶"!"
@@ -674,7 +685,7 @@ function drawNPCs(ctx, map) {
     ctx.fill();
 
     const ok = drawChar(ctx, npc.x, npc.y, npc.facing, npc.moving, npc.animT,
-      ASSET_MAP.hairOf[npc.npc_id]);
+      npc.npc_id); // Sprout：按 npc_id 取调色副本（hairOf 仅用于名牌主题色）
     if (!ok) {
       // 回退：原色块小人
       const swing = npc.moving ? Math.sin(npc.animT) * 3 : 0;
@@ -754,7 +765,7 @@ function drawPlayer(ctx) {
   ctx.ellipse(px, py + 8, 10, 4, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const ok = drawChar(ctx, x, y, facing, moving, animT, ASSET_MAP.hairOf.player);
+  const ok = drawChar(ctx, x, y, facing, moving, animT, "player");
   if (!ok) {
     // 回退：原色块小人
     const swing = moving ? Math.sin(animT) * 3 : 0;

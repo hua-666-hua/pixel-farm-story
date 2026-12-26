@@ -6,7 +6,7 @@ import { getToken, getSave, savePlayerPos, clearToken, gameSleep,
 import { TILE, getMap, entryPos, HOUSE_DOOR } from "./world.js";
 import { player, setPos, update as updatePlayer } from "./player.js";
 import { updateCamera, draw, setPanorama, camera } from "./render.js";
-import { initCats, updateCats, catNear } from "./cats.js"; // 任务七：流浪猫彩蛋
+import { initCats, updateCats, catNear, cats } from "./cats.js"; // 任务七：流浪猫彩蛋
 import { initInput, consumePressed, clearPressed } from "./input.js";
 import { initUI, showLogin, showGame, showLobby, updateHud, setPeriod, setDay,
          showSleepModal, isModalOpen, showDayTransition, toast,

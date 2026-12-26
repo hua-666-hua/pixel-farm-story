@@ -984,6 +984,29 @@ function drawCoop(ctx, map) {
   drawEntry(ctx, ASSET_MAP.props.coop, COOP.x - camera.x, COOP.y - camera.y, COOP.w, COOP.h);
 }
 
+// 动物源区域有效性校验：越界或全透明的切割区（如历史 bug 中 sy 超表高）静默画空白，
+// 是"动物隐身但实体在"的兜底防线——无效时调用方回退 walk 行第 0 帧。结果按区域缓存。
+const _regionOK = new Map();
+function spriteRegionHasPixels(img, sx, sy, sw, sh) {
+  const key = `${(img.src || "").split("/").pop()}#${sx},${sy},${sw},${sh}`;
+  const hit = _regionOK.get(key);
+  if (hit !== undefined) return hit;
+  let ok = false;
+  try {
+    const c = document.createElement("canvas");
+    c.width = 8;
+    c.height = 8;
+    const c2 = c.getContext("2d");
+    c2.drawImage(img, sx, sy, sw, sh, 0, 0, 8, 8);
+    const d = c2.getImageData(0, 0, 8, 8).data;
+    for (let i = 3; i < d.length; i += 4) {
+      if (d[i] > 30) { ok = true; break; }
+    }
+  } catch (e) { ok = false; }
+  _regionOK.set(key, ok);
+  return ok;
+}
+
 function drawFarmAnimals(ctx, map) {
   if (map.name !== "farm" || panoramaMode) return;
   const pet = petNear();
@@ -1021,7 +1044,13 @@ function drawFarmAnimals(ctx, map) {
       const w = a.fw * a.scale;
       const h = a.fh * a.scale;
       const feetY = py + 8;
-      drawSprite(ctx, img, frame * a.fw, row * a.fh, a.fw, a.fh,
+      let sx = frame * a.fw;
+      let sy = row * a.fh;
+      if (!spriteRegionHasPixels(img, sx, sy, a.fw, a.fh)) {
+        sx = 0; // 源区域无效（越界/全透明）→ 回退 walk 行第 0 帧，保证任何朝向可见
+        sy = 0;
+      }
+      drawSprite(ctx, img, sx, sy, a.fw, a.fh,
         px - w / 2, feetY - h, w, h, flip);
     } else {
       // 回退：色块动物

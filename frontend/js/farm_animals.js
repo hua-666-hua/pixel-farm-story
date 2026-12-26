@@ -28,9 +28,9 @@ const ANIMAL_DEFS = [
     frames: 4, scale: 2,    speed: 24, animRate: 13, kind: "chicken", cry: "咕咕~", hint: "按 E 撸鸡" },
   { id: "chick_yellow",   sheet: "chickYellow",   fw: 16, fh: 16, rows: { walk: 0, peck: 1, down: null, up: null },
     frames: 4, scale: 1.2,  speed: 30, animRate: 17, kind: "chicken", cry: "咕咕~", hint: "按 E 撸鸡" },
-  { id: "cow_female",     sheet: "cowFemale",     fw: 32, fh: 32, rows: { walk: 0, peck: null, down: 32, up: 64 },
+  { id: "cow_female",     sheet: "cowFemale",     fw: 32, fh: 32, rows: { walk: 0, peck: null, down: 1, up: 2 },
     frames: 4, scale: 2,    speed: 13, animRate: 6,  kind: "cow", cry: "哞~", hint: "按 E 摸牛" },
-  { id: "calf_male",      sheet: "cowMale",       fw: 32, fh: 32, rows: { walk: 0, peck: null, down: 32, up: 64 },
+  { id: "calf_male",      sheet: "cowMale",       fw: 32, fh: 32, rows: { walk: 0, peck: null, down: 1, up: 2 },
     frames: 4, scale: 1.25, speed: 15, animRate: 8,  kind: "cow", cry: "哞~", hint: "按 E 摸牛" },
 ];
 

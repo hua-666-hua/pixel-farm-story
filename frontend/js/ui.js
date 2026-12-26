@@ -1,7 +1,7 @@
 // ===== UI：登录/注册表单、错误提示、HUD、退出按钮 =====
-import { login, register, clearToken, setToken } from "./api.js";
-import { USE_SPRITES, ASSET_MAP, assetPath, sprite } from "./assets.js";
-import { currentSeason } from "./season.js"; // 任务三：HUD/转盘季节显示
+import { login, register, clearToken, setToken } from "./api.js?v=t23";
+import { USE_SPRITES, ASSET_MAP, assetPath, sprite } from "./assets.js?v=t23";
+import { currentSeason } from "./season.js?v=t23"; // 任务三：HUD/转盘季节显示
 
 // ===== 贴图图标：swatch 色块兜底，img 加载失败时露出底色 =====
 function iconHtml(iconPath, fallbackColor) {

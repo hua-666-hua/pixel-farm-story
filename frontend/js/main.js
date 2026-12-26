@@ -2,31 +2,31 @@
 import { getToken, getSave, savePlayerPos, saveToolIndex, clearToken, gameSleep,
          getWorldConfig, shopBuy, shopSell, listTasks, acceptTask,
          deliverTask, upgradeTool, npcChat,
-         listSaves, selectSave, deleteSave } from "./api.js";
-import { TILE, getMap, entryPos, HOUSE_DOOR } from "./world.js";
-import { player, setPos, update as updatePlayer } from "./player.js";
-import { updateCamera, draw, setPanorama, camera } from "./render.js";
-import { initCats, updateCats, catNear, cats } from "./cats.js"; // 任务七：流浪猫彩蛋
-import { initFarmAnimals, updateFarmAnimals, petNear } from "./farm_animals.js"; // 任务B：养殖角氛围动物
-import { initInput, consumePressed, clearPressed } from "./input.js";
+         listSaves, selectSave, deleteSave } from "./api.js?v=t23";
+import { TILE, getMap, entryPos, HOUSE_DOOR } from "./world.js?v=t23";
+import { player, setPos, update as updatePlayer } from "./player.js?v=t23";
+import { updateCamera, draw, setPanorama, camera } from "./render.js?v=t23";
+import { initCats, updateCats, catNear, cats } from "./cats.js?v=t23"; // 任务七：流浪猫彩蛋
+import { initFarmAnimals, updateFarmAnimals, petNear } from "./farm_animals.js?v=t23"; // 任务B：养殖角氛围动物
+import { initInput, consumePressed, clearPressed } from "./input.js?v=t23";
 import { initUI, showLogin, showGame, showLobby, updateHud, setPeriod, setDay,
          showSleepModal, isModalOpen, showDayTransition, toast,
          setGold, setPlayerName, setSleepyHint, openPanel, closePanel, refreshPanel,
          renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal,
          renderBackpackPanel, renderChatPanel, renderGiftPanel,
          renderAchievementsPanel, renderTaskTracker,
-         showFaintOverlay, hideFaintOverlay, spawnFadeIn, initDayDial, updateDayDial } from "./ui.js";
+         showFaintOverlay, hideFaintOverlay, spawnFadeIn, initDayDial, updateDayDial } from "./ui.js?v=t23";
 import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
-         tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js";
-import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs, setNpcFavor, setNpcFavorOne } from "./npc.js";
-import { grove, setGroveFromSave, groveActionKind, tryGroveAction } from "./grove.js";
+         tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js?v=t23";
+import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs, setNpcFavor, setNpcFavorOne } from "./npc.js?v=t23";
+import { grove, setGroveFromSave, groveActionKind, tryGroveAction } from "./grove.js?v=t23";
 import { maybePlayOpening, cinematicActive, playLevelUpCinematic, panoramaCamera,
-         playAchievementQueue } from "./cinematic.js";
-import { updateSeason } from "./season.js"; // 任务三：季节由天数推导（纯展示）
-import { loadSprites, ASSET_MAP } from "./assets.js";
+         playAchievementQueue } from "./cinematic.js?v=t23";
+import { updateSeason } from "./season.js?v=t23"; // 任务三：季节由天数推导（纯展示）
+import { loadSprites, ASSET_MAP } from "./assets.js?v=t23";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
-console.log("[main] 版本 t22（若控制台无此行说明浏览器缓存了旧模块，请 Ctrl+F5 强刷）");
+console.log("[main] 版本 t23（若控制台无此行说明浏览器缓存了旧模块，请 Ctrl+F5 强刷）");
 ctx.imageSmoothingEnabled = false; // 像素贴图阶段避免模糊
 
 let running = false;

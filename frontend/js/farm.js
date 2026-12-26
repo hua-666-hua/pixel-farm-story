@@ -5,7 +5,8 @@ import { farmAction } from "./api.js";
 import { toast, updateHotbar, isModalOpen } from "./ui.js";
 import { playFirstHarvestBanner } from "./cinematic.js";
 
-// 手持栏（数字键 1-9）：工具 + 作物种子 + 三树种子（树种遗传，扩格并保持图标清晰）
+// 手持栏（数字键 1-9 工具/种子 + 数字键 0 空手，共 10 槽）：空手槽固定追加在末尾，
+// 旧存档 toolIndex 0~8 与原槽位一一对应不变，越界索引读档时钳制到空手槽（见 applySave 调用方）
 export const HOTBAR = [
   { kind: "tool", id: "hoe",   name: "锄头",     color: "#8a6a45" },
   { kind: "tool", id: "can",   name: "水壶",     color: "#4a90d9" },
@@ -17,6 +18,8 @@ export const HOTBAR = [
   { kind: "seed", id: "tree_seed_maple",  name: "枫树种子",   icon: "@generated/fr_seed_maple.png",  color: "#c0483a" },
   { kind: "seed", id: "tree_seed_sprout", name: "青冠树种子", icon: "@generated/fr_seed_sprout.png", color: "#4a7d3e" },
   { kind: "seed", id: "tree_seed_oak",    name: "橡树种子",   icon: "@generated/fr_seed_oak.png",    color: "#8a6a45" },
+  // 空手槽：选中后头顶不显示手持物，按 E 不执行任何农田动作（静默无操作）
+  { kind: "hand", id: "hand", name: "空手", icon: "@generated/fr_hand.png", color: "#c9b28e" },
 ];
 
 export const farm = {
@@ -144,6 +147,9 @@ export async function tryFarmAction() {
   if (player.map !== "farm" || isModalOpen()) return;
   const slot = HOTBAR[farm.toolIndex];
   const { col, row, tile } = facingInfo();
+
+  // 空手槽：按 E 静默无操作（不耕作/浇水/播种/收获，也不弹提示）
+  if (slot.kind === "hand") return;
 
   // 优先级：成熟地块收获 > 当前工具动作
   let kind = null;

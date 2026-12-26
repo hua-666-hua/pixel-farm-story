@@ -33,6 +33,8 @@ class Save(Base):
     appearance = Column(String(8), nullable=False, default="short")
     # 玩家名字（任务二）：开场登记时填写；NULL 时前端按"新农夫"显示
     player_name = Column(String(32), nullable=True, default=None)
+    # 手持槽索引（空手槽批次）：0~8 工具/种子、9 空手；越界由前端钳制到空手槽
+    tool_index = Column(Integer, nullable=False, default=0)
     player_map = Column(String(16), nullable=False, default="farm")
     player_x = Column(Integer, nullable=False, default=200)
     player_y = Column(Integer, nullable=False, default=150)

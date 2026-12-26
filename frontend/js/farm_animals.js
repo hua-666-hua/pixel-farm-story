@@ -97,7 +97,8 @@ export function initFarmAnimals(canvas) {
 let lastPeriod = "day";
 
 // 玩家靠近的可交互动物（供渲染提示与按 E；对话面板优先级在 main.js 处理）
-export function petNear(radius = 44) {
+// 半径 56：牛体型大且玩家常隔一格站立，44px 会导致摸牛落到农田分支弹"不是耕地"
+export function petNear(radius = 56) {
   let best = null;
   let bestD = radius;
   for (const a of farmAnimals) {

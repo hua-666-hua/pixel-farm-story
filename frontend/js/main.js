@@ -1,5 +1,5 @@
 // ===== 入口：登录流程、时钟系统（夜晚停表）、rAF 主循环、睡觉/农田/经济面板接线 =====
-import { getToken, getSave, savePlayerPos, clearToken, gameSleep,
+import { getToken, getSave, savePlayerPos, saveToolIndex, clearToken, gameSleep,
          getWorldConfig, shopBuy, shopSell, listTasks, acceptTask,
          deliverTask, upgradeTool, npcChat,
          listSaves, selectSave, deleteSave } from "./api.js";
@@ -148,11 +148,17 @@ function loop(now) {
   if (consumePressed("KeyB")) {
     openBackpack();
   }
-  // 数字键 1-6 切换手持
+  // 数字键 1-9 切换手持，数字键 0 选空手槽（HOTBAR 末位）
   for (let i = 0; i < HOTBAR.length; i++) {
     if (consumePressed(`Digit${i + 1}`)) {
       selectTool(i);
+      saveToolIndex(i); // 手持槽索引随存档持久化（fire-and-forget）
     }
+  }
+  if (consumePressed("Digit0")) {
+    const handIdx = HOTBAR.length - 1;
+    selectTool(handIdx);
+    saveToolIndex(handIdx);
   }
   requestAnimationFrame(loop);
 }
@@ -577,6 +583,10 @@ function applySave(save) {
   setInventory(save.inventory);
   setToolLevels(save.tool_levels);
   setNpcFavor(save.favor); // NPC 好感 → 头顶爱心气泡
+  // 手持槽索引读档：越界或非法值一律钳制映射到空手槽（HOTBAR 末位），旧档 0~8 原义不变
+  const handIdx = HOTBAR.length - 1;
+  const idx = Number.isInteger(save.tool_index) ? save.tool_index : -1;
+  farm.toolIndex = (idx >= 0 && idx < HOTBAR.length) ? idx : handIdx;
   updateHotbarFor();
 }
 

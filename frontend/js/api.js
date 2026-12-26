@@ -79,6 +79,12 @@ export function savePlayerName(playerName) {
   return apiFetch("/api/save", { method: "PUT", auth: true, body: { player_name: playerName } });
 }
 
+// 手持槽索引（空手槽批次）：切槽时随存档持久化（fire-and-forget，失败不打断游戏）
+export function saveToolIndex(index) {
+  return apiFetch("/api/save", { method: "PUT", auth: true, body: { tool_index: index } })
+    .catch(() => {});
+}
+
 // ===== 存档大厅（多存档槽位）=====
 export function listSaves() {
   return apiFetch("/api/saves", { auth: true });

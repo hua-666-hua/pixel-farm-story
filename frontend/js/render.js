@@ -1114,9 +1114,9 @@ function drawPlayer(ctx) {
     }
   }
 
-  // 头顶手持物小图标（脚底 y+10，头顶约 y-38）
+  // 头顶手持物小图标（脚底 y+10，头顶约 y-38）；空手槽不显示
   const held = HOTBAR[farm.toolIndex];
-  if (held) {
+  if (held && held.kind !== "hand") {
     ctx.fillStyle = held.color;
     ctx.fillRect(px - 5, py - 48, 10, 10);
     ctx.strokeStyle = "rgba(255,255,255,0.8)";

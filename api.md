@@ -119,6 +119,7 @@
   "tutorial_done": false,
   "appearance": "short",
   "player_name": "新农夫",
+  "tool_index": 0,
   "player_pos": {"map": "farm", "x": 200, "y": 150},
   "player2_pos": null,
   "inventory": [{"item_id": "radish_seed", "count": 10}],
@@ -142,8 +143,8 @@
 |------|------|
 | 方法 | `PUT` |
 | 路径 | `/api/save` |
-| 功能 | 幂等覆盖式写入，一人一份，支持防抖高频调用（D1）。仅覆盖**客户端字段**（`player_pos`、`player2_pos`、`tutorial_done`、`appearance`、`player_name`）；请求中携带的服务端字段一律忽略 |
-| 请求参数 | `{"player_pos": {"map": "farm", "x": 210, "y": 160}, "player2_pos": null, "tutorial_done": true}`（`player2_pos` 可选；传 `null` 表示单机，传 `{"map","x","y"}` 存第二玩家位置）。`appearance`（任务二）可选：`"short"`（短发少年）/`"long"`（长发姑娘），开场动画中选择后写入，游戏中途不可更换；缺省/旧存档默认 `"short"`，仅影响渲染与 NPC 称呼，不影响任何玩法数值。`player_name`（任务二）可选：玩家名字，去首尾空格后 1~8 个字符且不含非法字符（非法值 `422`），开场登记时写入，HUD 与对话面板显示；缺省/旧存档按 `"新农夫"` 兼容；`/api/npc/chat` 系统提示注入玩家名字供 NPC 自然称呼 |
+| 功能 | 幂等覆盖式写入，一人一份，支持防抖高频调用（D1）。仅覆盖**客户端字段**（`player_pos`、`player2_pos`、`tutorial_done`、`appearance`、`player_name`、`tool_index`）；请求中携带的服务端字段一律忽略 |
+| 请求参数 | `{"player_pos": {"map": "farm", "x": 210, "y": 160}, "player2_pos": null, "tutorial_done": true}`（`player2_pos` 可选；传 `null` 表示单机，传 `{"map","x","y"}` 存第二玩家位置）。`appearance`（任务二）可选：`"short"`（短发少年）/`"long"`（长发姑娘），开场动画中选择后写入，游戏中途不可更换；缺省/旧存档默认 `"short"`，仅影响渲染与 NPC 称呼，不影响任何玩法数值。`player_name`（任务二）可选：玩家名字，去首尾空格后 1~8 个字符且不含非法字符（非法值 `422`），开场登记时写入，HUD 与对话面板显示；缺省/旧存档按 `"新农夫"` 兼容；`/api/npc/chat` 系统提示注入玩家名字供 NPC 自然称呼。`tool_index`（空手槽批次）可选：手持栏选中槽索引（0~8 工具/种子、9 空手），切槽时写入；服务端仅校验 0~15 整数（非法 `422`），超出手持栏长度的越界值由前端读档时钳制映射到空手槽（末位） |
 | 返回示例 | `{"saved": true, "saved_at": "2026-12-24T10:00:00"}` |
 | 错误码 | `401`；`422` 字段类型非法 |
 

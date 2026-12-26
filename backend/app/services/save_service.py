@@ -61,6 +61,7 @@ def save_to_dict(save: Save) -> dict:
         "tutorial_done": save.tutorial_done,
         "appearance": save.appearance or "short",
         "player_name": save.player_name or "新农夫",
+        "tool_index": save.tool_index,
         "player_pos": {"map": save.player_map, "x": save.player_x, "y": save.player_y},
         "player2_pos": save.player2_pos,
         "inventory": save.inventory,
@@ -111,6 +112,12 @@ def update_client_fields(db: Session, save: Save, data: dict) -> None:
             raise ValueError("player_name 限 1~8 个字符，且不含非法字符")
         if name:
             save.player_name = name
+    # 手持槽索引（空手槽批次）：客户端可写字段，仅接受 0~15；越界语义（钳制到空手槽）由前端处理
+    tool_index = data.get("tool_index")
+    if tool_index is not None:
+        if not isinstance(tool_index, int) or not (0 <= tool_index <= 15):
+            raise ValueError("tool_index 必须为 0~15 的整数")
+        save.tool_index = tool_index
     # 双人数据预留：键存在才处理（null 清空为单机，对象存第二玩家位置）
     if "player2_pos" in data:
         p2 = data["player2_pos"]

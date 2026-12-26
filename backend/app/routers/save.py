@@ -19,6 +19,7 @@ class SaveUpdateRequest(BaseModel):
     tutorial_done: bool | None = None
     appearance: str | None = None  # M28 玩家形象（short/long）
     player_name: str | None = None  # 任务二 玩家名字（去首尾空格 1~8 字符）
+    tool_index: int | None = None   # 手持槽索引（0~8 工具/种子、9 空手；服务端仅限范围）
 
 
 @router.get("")

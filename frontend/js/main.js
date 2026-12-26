@@ -2,31 +2,31 @@
 import { getToken, getSave, savePlayerPos, saveToolIndex, clearToken, gameSleep,
          getWorldConfig, shopBuy, shopSell, listTasks, acceptTask,
          deliverTask, upgradeTool, npcChat,
-         listSaves, selectSave, deleteSave } from "./api.js?v=t25";
-import { TILE, getMap, entryPos, HOUSE_DOOR } from "./world.js?v=t25";
-import { player, setPos, update as updatePlayer } from "./player.js?v=t25";
-import { updateCamera, draw, setPanorama, camera } from "./render.js?v=t25";
-import { initCats, updateCats, catNear, cats } from "./cats.js?v=t25"; // 任务七：流浪猫彩蛋
-import { initFarmAnimals, updateFarmAnimals, petNear } from "./farm_animals.js?v=t25"; // 任务B：养殖角氛围动物
-import { initInput, consumePressed, clearPressed } from "./input.js?v=t25";
+         listSaves, selectSave, deleteSave } from "./api.js?v=t26";
+import { TILE, getMap, entryPos, HOUSE_DOOR } from "./world.js?v=t26";
+import { player, setPos, update as updatePlayer } from "./player.js?v=t26";
+import { updateCamera, draw, setPanorama, camera, setPlayerAppearance } from "./render.js?v=t26";
+import { initCats, updateCats, catNear, cats } from "./cats.js?v=t26"; // 任务七：流浪猫彩蛋
+import { initFarmAnimals, updateFarmAnimals } from "./farm_animals.js?v=t26"; // 任务B：养殖角氛围动物
+import { initInput, consumePressed, clearPressed } from "./input.js?v=t26";
 import { initUI, showLogin, showGame, showLobby, updateHud, setPeriod, setDay,
          showSleepModal, isModalOpen, showDayTransition, toast,
          setGold, setPlayerName, setSleepyHint, openPanel, closePanel, refreshPanel,
          renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal,
          renderBackpackPanel, renderChatPanel, renderGiftPanel,
          renderAchievementsPanel, renderTaskTracker,
-         showFaintOverlay, hideFaintOverlay, spawnFadeIn, initDayDial, updateDayDial } from "./ui.js?v=t25";
+         showFaintOverlay, hideFaintOverlay, spawnFadeIn, initDayDial, updateDayDial } from "./ui.js?v=t26";
 import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
-         tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js?v=t25";
-import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs, setNpcFavor, setNpcFavorOne } from "./npc.js?v=t25";
-import { grove, setGroveFromSave, groveActionKind, tryGroveAction } from "./grove.js?v=t25";
+         tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js?v=t26";
+import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs, setNpcFavor, setNpcFavorOne } from "./npc.js?v=t26";
+import { grove, setGroveFromSave, groveActionKind, tryGroveAction } from "./grove.js?v=t26";
 import { maybePlayOpening, cinematicActive, playLevelUpCinematic, panoramaCamera,
-         playAchievementQueue } from "./cinematic.js?v=t25";
-import { updateSeason } from "./season.js?v=t25"; // 任务三：季节由天数推导（纯展示）
-import { loadSprites, ASSET_MAP } from "./assets.js?v=t25";
+         playAchievementQueue } from "./cinematic.js?v=t26";
+import { updateSeason } from "./season.js?v=t26"; // 任务三：季节由天数推导（纯展示）
+import { loadSprites, ASSET_MAP } from "./assets.js?v=t26";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
-console.log("[main] 版本 t23（若控制台无此行说明浏览器缓存了旧模块，请 Ctrl+F5 强刷）");
+console.log("[main] 版本 t26（若控制台无此行说明浏览器缓存了旧模块，请 Ctrl+F5 强刷）");
 ctx.imageSmoothingEnabled = false; // 像素贴图阶段避免模糊
 
 let running = false;
@@ -173,18 +173,9 @@ function handleE(map) {
     openChat(npc); // 所有 NPC 统一进入对话面板（面板内可跳转商店/任务/升级）
     return;
   }
-  // 撸猫/撸鸡摸牛：取就近者（此前猫固定优先——夜晚猫回农舍路过养殖角时，
-  // 距离更远的猫会抢走 E，且气泡画在玩家身后被完全遮住，表现为"按 E 摸牛没反应"）
+  // 撸猫：按 E 叫声气泡（养殖角动物不参与 E 交互，仅氛围走动+点击叫声）
   const cat = catNear(player);
-  const pet = petNear(player);
-  const catD = cat ? Math.hypot(player.x - cat.x, player.y - cat.y) : Infinity;
-  const petD = pet ? Math.hypot(player.x - pet.x, player.y - pet.y) : Infinity;
-  if (petD < catD) {
-    if (pet) {
-      pet.bubbleT = 1.6; // 撸鸡/摸牛：叫声气泡 1.6 秒淡出（与点击命中同款）
-      return;
-    }
-  } else if (cat) {
+  if (cat) {
     cat.bubbleT = 1.6; // 撸猫：喵~ 气泡 1.6 秒淡出（与点击命中同款）
     return;
   }
@@ -584,6 +575,7 @@ function applySave(save) {
   state.achievements = save.achievements || [];
   // 任务二：按存档形象记录（FarmRPG 立绘/大厅小像按 appearance 取 player/player_brown）
   state.appearance = save.appearance === "long" ? "long" : "short";
+  setPlayerAppearance(state.appearance); // 任务三：行走贴图随形象切换（short=黑发 / long=棕发）
   setTilesFromSave(save.maps);
   setGroveFromSave(save.maps, world.itemNames); // M25 树林实体同步
   setInventory(save.inventory);

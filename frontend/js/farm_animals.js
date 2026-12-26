@@ -3,9 +3,9 @@
 // 无名字无好感度；位置每日重置（夜→昼切换）。
 // 白天栏内小范围溜达（鸡步频快、牛慢，幼体约成体 60%）；夜晚走到鸡舍门口淡出进舍，
 // 黎明在舍门口淡入。住址固定，无流浪猫的跨图长途路线。
-import { TILE } from "./world.js?v=t25";
-import { player } from "./player.js?v=t25";
-import { camera } from "./render.js?v=t25";
+import { TILE } from "./world.js?v=t26";
+import { player } from "./player.js?v=t26";
+import { camera } from "./render.js?v=t26";
 
 // 栅栏围栏格范围（与 world.js buildFarm 的养殖角栅栏同步；北边 (33,13)(34,13) 为主路侧 2 格开口）
 export const ANIMAL_PEN = { x1: 31, y1: 13, x2: 38, y2: 26 };
@@ -23,15 +23,15 @@ const BOUNDS = {
 // 动物定义（帧结构见 assets.js farmAnimalSheets 注释；朝向左为原生，右=镜像）
 const ANIMAL_DEFS = [
   { id: "chicken_red",    sheet: "chickenRed",    fw: 16, fh: 16, rows: { walk: 0, peck: 1, down: null, up: null },
-    frames: 4, scale: 2,    speed: 26, animRate: 14, kind: "chicken", cry: "咕咕~", hint: "按 E 撸鸡" },
+    frames: 4, scale: 2,    speed: 26, animRate: 14, kind: "chicken", cry: "咕咕~" },
   { id: "chicken_blonde", sheet: "chickenBlonde", fw: 16, fh: 16, rows: { walk: 0, peck: 1, down: null, up: null },
-    frames: 4, scale: 2,    speed: 24, animRate: 13, kind: "chicken", cry: "咕咕~", hint: "按 E 撸鸡" },
+    frames: 4, scale: 2,    speed: 24, animRate: 13, kind: "chicken", cry: "咕咕~" },
   { id: "chick_yellow",   sheet: "chickYellow",   fw: 16, fh: 16, rows: { walk: 0, peck: 1, down: null, up: null },
-    frames: 4, scale: 1.2,  speed: 30, animRate: 17, kind: "chicken", cry: "咕咕~", hint: "按 E 撸鸡" },
+    frames: 4, scale: 1.2,  speed: 30, animRate: 17, kind: "chicken", cry: "咕咕~" },
   { id: "cow_female",     sheet: "cowFemale",     fw: 32, fh: 32, rows: { walk: 0, peck: null, down: 1, up: 2 },
-    frames: 4, scale: 2,    speed: 13, animRate: 6,  kind: "cow", cry: "哞~", hint: "按 E 摸牛" },
+    frames: 4, scale: 2,    speed: 13, animRate: 6,  kind: "cow", cry: "哞~" },
   { id: "calf_male",      sheet: "cowMale",       fw: 32, fh: 32, rows: { walk: 0, peck: null, down: 1, up: 2 },
-    frames: 4, scale: 1.25, speed: 15, animRate: 8,  kind: "cow", cry: "哞~", hint: "按 E 摸牛" },
+    frames: 4, scale: 1.25, speed: 15, animRate: 8,  kind: "cow", cry: "哞~" },
 ];
 
 export const farmAnimals = [];
@@ -95,19 +95,6 @@ export function initFarmAnimals(canvas) {
 }
 
 let lastPeriod = "day";
-
-// 玩家靠近的可交互动物（供渲染提示与按 E；对话面板优先级在 main.js 处理）
-// 半径 64：牛体型大且玩家常隔一格站立，过小会导致摸牛落到农田分支弹"不是耕地"
-export function petNear(radius = 64) {
-  let best = null;
-  let bestD = radius;
-  for (const a of farmAnimals) {
-    if (a.alpha < 0.5 || player.map !== "farm") continue;
-    const d = Math.hypot(player.x - a.x, player.y - a.y);
-    if (d <= bestD) { best = a; bestD = d; }
-  }
-  return best;
-}
 
 export function updateFarmAnimals(dt, period) {
   if (period !== lastPeriod) {

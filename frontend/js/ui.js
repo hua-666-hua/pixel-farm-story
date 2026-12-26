@@ -1,7 +1,7 @@
 // ===== UI：登录/注册表单、错误提示、HUD、退出按钮 =====
-import { login, register, clearToken, setToken } from "./api.js?v=t25";
-import { USE_SPRITES, ASSET_MAP, assetPath, sprite } from "./assets.js?v=t25";
-import { currentSeason } from "./season.js?v=t25"; // 任务三：HUD/转盘季节显示
+import { login, register, clearToken, setToken } from "./api.js?v=t26";
+import { USE_SPRITES, ASSET_MAP, assetPath, sprite } from "./assets.js?v=t26";
+import { currentSeason } from "./season.js?v=t26"; // 任务三：HUD/转盘季节显示
 
 // ===== 贴图图标：swatch 色块兜底，img 加载失败时露出底色 =====
 function iconHtml(iconPath, fallbackColor) {
@@ -700,7 +700,13 @@ function drawChatAvatar(npc) {
   cv.className = "chat-avatar-img";
   const actx = cv.getContext("2d");
   actx.imageSmoothingEnabled = false;
-  actx.drawImage(img, 0, 0, 64, 64, 0, 0, 96, 96);
+  if (sheets.portraitFull) {
+    // AI 生成头像（256×256 完整人像）：整图缩放铺满
+    actx.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight, 0, 0, 96, 96);
+  } else {
+    // fr_char 立绘（64×64 帧位于左上角）：裁帧绘制
+    actx.drawImage(img, 0, 0, 64, 64, 0, 0, 96, 96);
+  }
   el.textContent = "";
   el.appendChild(cv);
 }

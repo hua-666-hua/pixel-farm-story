@@ -158,8 +158,8 @@ export const ASSET_MAP = {
       pi_ye:        { walk: ["@generated/fr_char_pi_ye_walk.png"],    idle: ["@generated/fr_char_pi_ye_idle.png"],    portrait: ["@generated/fr_char_pi_ye_portrait.png"] },
       lao_liu:      { walk: ["@generated/fr_char_lao_liu_walk.png"],  idle: ["@generated/fr_char_lao_liu_idle.png"],  portrait: ["@generated/fr_char_lao_liu_portrait.png"] },
       ke_lin:       { walk: ["@generated/fr_char_ke_lin_walk.png"],   idle: ["@generated/fr_char_ke_lin_idle.png"],   portrait: ["@generated/fr_char_ke_lin_portrait.png"] },
-      ai_yi:        { walk: ["@generated/fr_char_ai_yi_walk.png"],    idle: ["@generated/fr_char_ai_yi_idle.png"],    portrait: ["@generated/fr_char_ai_yi_portrait.png"] },
-      lily:         { walk: ["@generated/fr_char_lily_walk.png"],     idle: ["@generated/fr_char_lily_idle.png"],     portrait: ["@generated/fr_char_lily_portrait.png"] },
+      ai_yi:        { walk: ["@generated/fr_char_ai_yi_walk.png"],    idle: ["@generated/fr_char_ai_yi_idle.png"],    portrait: ["@generated/portrait_ai_yi.png"], portraitFull: true }, // 园丁奶奶：AI 生成像素头像（原 fr 立绘为男角色调色，形象不符）
+      lily:         { walk: ["@generated/fr_char_lily_walk.png"],     idle: ["@generated/fr_char_lily_idle.png"],     portrait: ["@generated/portrait_lily.png"], portraitFull: true }, // 花匠少女：AI 生成像素头像
       shen_qing:    { walk: ["@generated/fr_char_shen_qing_walk.png"],idle: ["@generated/fr_char_shen_qing_idle.png"],portrait: ["@generated/fr_char_shen_qing_portrait.png"] },
     },
 

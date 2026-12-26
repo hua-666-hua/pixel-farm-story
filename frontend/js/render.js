@@ -1,13 +1,13 @@
 // ===== 渲染：贴图渲染（Sunnyside 素材），任一贴图缺失自动回退原色块 =====
-import { TILE, VIEW_W, VIEW_H, TILE_INFO, T, inFarmArea, inGroveArea, getMap, GARDEN_RECT } from "./world.js?v=t25";
-import { player } from "./player.js?v=t25";
-import { farm, facingInfo, HOTBAR } from "./farm.js?v=t25";
-import { npcs, npcNear, npcFavor } from "./npc.js?v=t25";
-import { grove, plantTarget } from "./grove.js?v=t25";
-import { ASSET_MAP, sprite, drawEntry, drawSprite } from "./assets.js?v=t25";
-import { currentSeason } from "./season.js?v=t25"; // 任务三：换季色调 + 冬雪（纯展示）
-import { cats, catNear } from "./cats.js?v=t25"; // 任务七：流浪猫彩蛋（纯客户端装饰，不进存档）
-import { farmAnimals, petNear, ANIMAL_PEN, COOP } from "./farm_animals.js?v=t25"; // 任务B：养殖角氛围动物
+import { TILE, VIEW_W, VIEW_H, TILE_INFO, T, inFarmArea, inGroveArea, getMap, GARDEN_RECT } from "./world.js?v=t26";
+import { player } from "./player.js?v=t26";
+import { farm, facingInfo, HOTBAR } from "./farm.js?v=t26";
+import { npcs, npcNear, npcFavor } from "./npc.js?v=t26";
+import { grove, plantTarget } from "./grove.js?v=t26";
+import { ASSET_MAP, sprite, drawEntry, drawSprite } from "./assets.js?v=t26";
+import { currentSeason } from "./season.js?v=t26"; // 任务三：换季色调 + 冬雪（纯展示）
+import { cats, catNear } from "./cats.js?v=t26"; // 任务七：流浪猫彩蛋（纯客户端装饰，不进存档）
+import { farmAnimals, ANIMAL_PEN, COOP } from "./farm_animals.js?v=t26"; // 任务B：养殖角氛围动物
 
 export const camera = { x: 0, y: 0 };
 
@@ -1043,7 +1043,6 @@ function spriteRegionHasPixels(img, sx, sy, sw, sh) {
 
 function drawFarmAnimals(ctx, map) {
   if (map.name !== "farm" || panoramaMode) return;
-  const pet = petNear();
   for (const a of farmAnimals) {
     if (a.alpha <= 0) continue; // 夜晚已进舍
     const px = Math.round(a.x - camera.x);
@@ -1093,11 +1092,7 @@ function drawFarmAnimals(ctx, map) {
       ctx.fillRect(px - w / 2, py - w * 0.6, w, w * 0.6);
     }
 
-    // 玩家靠近："按 E 撸鸡/摸牛"提示（同"按 E 撸猫"样式，置顶绘制防玩家遮挡）
-    if (pet === a) {
-      drawHint(ctx, px, py, a.hint);
-    }
-    // 点击/E 叫声气泡："咕咕~"/"哞~"（共用 drawBubble）
+    // 点击叫声气泡："咕咕~"/"哞~"（共用 drawBubble；按 E 交互已移除，仅鼠标点击触发）
     if (a.bubbleT > 0) {
       ctx.globalAlpha = a.alpha * Math.min(1, a.bubbleT / 0.35);
       drawBubble(ctx, px, py, a.cry);
@@ -1105,6 +1100,13 @@ function drawFarmAnimals(ctx, map) {
     ctx.textAlign = "start";
     ctx.restore();
   }
+}
+
+// 玩家行走/立绘按存档 appearance 切换（short=黑发 player / long=棕发 player_brown）；
+// 开场读档后由 main.js 调 setPlayerAppearance 写入，未写入时默认 short 与旧行为一致
+let playerAppearance = "short";
+export function setPlayerAppearance(a) {
+  playerAppearance = a === "long" ? "long" : "short";
 }
 
 // 玩家：双层精灵；手持物图标悬于头顶
@@ -1119,7 +1121,8 @@ function drawPlayer(ctx) {
   ctx.ellipse(px, py + 8, 10, 4, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const ok = drawChar(ctx, x, y, facing, moving, animT, "player");
+  const ok = drawChar(ctx, x, y, facing, moving, animT,
+    playerAppearance === "long" ? "player_brown" : "player");
   if (!ok) {
     // 回退：原色块小人
     const swing = moving ? Math.sin(animT) * 3 : 0;

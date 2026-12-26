@@ -13,7 +13,7 @@ import { initUI, showLogin, showGame, showLobby, updateHud, setPeriod, setDay,
          setGold, setPlayerName, setSleepyHint, openPanel, closePanel, refreshPanel,
          renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal,
          renderBackpackPanel, renderChatPanel, renderGiftPanel,
-         renderAchievementsPanel,
+         renderAchievementsPanel, renderTaskTracker,
          showFaintOverlay, hideFaintOverlay, spawnFadeIn, initDayDial, updateDayDial } from "./ui.js";
 import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
          tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js";
@@ -320,8 +320,27 @@ async function fetchTasks() {
   const resp = await listTasks();
   state.tasks = resp.tasks;
   setOfferedNpcs(state.tasks); // 同步 NPC 头顶"!"标记
+  refreshTracker(); // 同步常驻任务追踪栏
   return state.tasks;
 }
+
+// 常驻任务追踪栏：任务列表变化即时刷，物品进度由定时器低频跟随背包刷新
+function trackerCtx() {
+  return {
+    itemCount,
+    itemName: (id) => world.itemNames[id] || id,
+    npcName: (id) => world.npcNames[id] || id,
+  };
+}
+
+function refreshTracker() {
+  renderTaskTracker(state.tasks, trackerCtx());
+}
+
+setInterval(() => { // 背包变动后追踪栏进度跟随（2 秒低频重建，DOM 极小可忽略）
+  const gamePage = document.getElementById("game-page");
+  if (gamePage && !gamePage.hidden && state.tasks.length) refreshTracker();
+}, 2000);
 
 function openTaskPanel() {
   openPanel("村长老刘 · 任务委托", async () => {
@@ -716,6 +735,8 @@ window.addEventListener("auth:logout", () => {
 
 // ===== 启动 =====
 initUI(HOTBAR);
+document.getElementById("btn-tasks")
+  .addEventListener("click", openJournal); // HUD 任务按钮 → 任务日志面板（J 同款）
 document.getElementById("btn-achievements")
   .addEventListener("click", openAchievements); // 任务三：HUD 成就图鉴入口
 initInput();

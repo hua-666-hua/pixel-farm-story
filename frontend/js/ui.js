@@ -163,6 +163,40 @@ export function setDay(day) {
   setDayText($("hud-day").dataset.night === "1");
 }
 
+// ===== 常驻任务追踪栏（HUD 下方）：可接 + 进行中任务进度一览 =====
+// ctx: { itemCount(id), itemName(id), npcName(id) }；无可接/进行中任务时整栏隐藏
+const trackerState = { tasks: [], ctx: null };
+
+export function renderTaskTracker(tasks, ctx) {
+  trackerState.tasks = tasks || [];
+  trackerState.ctx = ctx || trackerState.ctx;
+  paintTaskTracker();
+}
+
+function paintTaskTracker() {
+  const el = $("task-tracker");
+  if (!el) return;
+  const { tasks, ctx } = trackerState;
+  if (!ctx) { el.hidden = true; return; }
+  const rows = [];
+  for (const t of tasks) {
+    if (t.status === "offered") {
+      rows.push(`<div class="tt-row"><span class="tt-badge">!</span>`
+        + `${escHtml(t.title)} · ${escHtml(ctx.npcName(t.npc_id))}发布（对话接取）</div>`);
+    } else if (t.status === "active") {
+      const owned = ctx.itemCount(t.item_id);
+      const enough = owned >= t.count;
+      rows.push(`<div class="tt-row"><span class="tt-badge ${enough ? "ok" : ""}">${enough ? "✓" : "…"}</span>`
+        + `${escHtml(t.title)} · ${escHtml(ctx.itemName(t.item_id))} ${Math.min(owned, t.count)}/${t.count}`
+        + `${enough ? "（找" + escHtml(ctx.npcName(t.npc_id)) + "交付）" : ""}</div>`);
+    }
+  }
+  if (!rows.length) { el.hidden = true; el.innerHTML = ""; return; }
+  el.hidden = false;
+  el.innerHTML = `<div class="tt-head">任务栏 <span class="tt-hint">J 打开任务日志</span></div>`
+    + rows.join("");
+}
+
 // ===== 手持栏 =====
 export function buildHotbar(hotbar) {
   const bar = $("hotbar");

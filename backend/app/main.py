@@ -55,6 +55,19 @@ async def validation_error_handler(_: Request, exc: RequestValidationError):
     return JSONResponse(status_code=422, content={"detail": "参数非法：" + "; ".join(msgs)})
 
 
+@app.middleware("http")
+async def no_cache_frontend(request: Request, call_next):
+    # 前端静态资源（html/js/css）强制协商缓存：改码后刷新页面即生效，
+    # 避免 ES 模块被浏览器启发式缓存导致"改了没反应/新旧模块混跑"
+    response = await call_next(request)
+    path = request.url.path
+    if not path.startswith("/api") and (
+        path == "/" or path.endswith((".html", ".js", ".mjs", ".css"))
+    ):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 app.include_router(auth.router)
 app.include_router(health.router)
 app.include_router(save.router)

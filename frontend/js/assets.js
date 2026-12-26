@@ -285,6 +285,7 @@ export function loadSprites() {
   }
   for (const [file] of Object.values(ASSET_MAP.soil)) makeImage(file);
   makeImage("@generated/ore_rock.png"); // M26 矿石掉落图标（石块 bbox 蓝铜调色副本，替换蓝色袋子旧贴图）
+  makeImage("@generated/fr_hand.png"); // 空手槽图标（手掌，HOTBAR 末位）
   for (const file of Object.values(ASSET_MAP.ui)) makeImage(file);
 }
 

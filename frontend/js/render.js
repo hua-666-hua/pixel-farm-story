@@ -292,29 +292,50 @@ function drawGardenFlower(ctx, col, row, px, py) {
 // ===== 艾姨的花园花圃（视觉可辨度提升）：暖亮罩 + 确定性 hash 花丛 + 三边灌木轮廓 =====
 // 纯视觉层：不新增实心格、不改碰撞/NPC 日程；位于 tile 循环内 → 季节色罩与夜晚遮罩之下。
 // 南侧 row=GARDEN_RECT.y2 与主路重叠，为自然入口：不画灌木，仅花丛。
+// 花丛规范（贴图自查后重写）：每格 1~2 朵、小花 ×1 显示（≤16px）、花种参与 hash 消除矩阵感；
+// 向日葵整株 16×32 恰好一竖格、约 5% 格点缀；NPC 日程站立格及四邻花密度减半。
 const GARDEN_FLOWERS = ["gardenFlowerHeart", "gardenFlowerCherry", "gardenFlowerBud",
   "gardenFlowerRose", "gardenFlowerRose2"];
+
+// NPC 日程站立格集合（"col,row"，含四邻）——由 npcs 日程派生，花园格命中则密度减半
+const gardenCalmTiles = new Set();
+function refreshGardenCalmTiles() {
+  gardenCalmTiles.clear();
+  const add = (x, y) => {
+    const c = Math.floor(x / TILE), r = Math.floor(y / TILE);
+    gardenCalmTiles.add(`${c},${r}`);
+    gardenCalmTiles.add(`${c + 1},${r}`);
+    gardenCalmTiles.add(`${c - 1},${r}`);
+    gardenCalmTiles.add(`${c},${r + 1}`);
+    gardenCalmTiles.add(`${c},${r - 1}`);
+  };
+  for (const n of npcs) {
+    if (n.day && (n.day.map || "village") === "village") add(n.day.x, n.day.y);
+    if (n.night && (n.night.map || "village") === "village") add(n.night.x, n.night.y);
+  }
+}
 
 function drawGardenGround(ctx, col, row, px, py) {
   // ① 偏暖亮花圃罩：整片矩形明显区别于普通草地
   ctx.fillStyle = "rgba(255, 236, 170, 0.28)";
   ctx.fillRect(px, py, TILE, TILE);
-  const h = ((col * 73856093) ^ (row * 19349663)) >>> 0; // 每帧一致的确定性散布
-  // ② 花丛密布：每格 2~3 朵，花种/偏移/底边抖动由 hash 各位段派生（源 16px 格 → ×2 贴 TILE）
-  const n = 2 + (h % 2);
+  if (gardenCalmTiles.size === 0) refreshGardenCalmTiles();
+  const calm = gardenCalmTiles.has(`${col},${row}`);
+  const h = (((col * 73856093) ^ (row * 19349663)) >>> 0) ^ ((col * 31 + row * 17) << 8);
+  // ② 花丛：每格 1~2 朵（日程格只 1 朵）；花种/偏移由 hash+花种交叉派生，无 Math.random
+  const n = calm ? 1 : 1 + (h % 2);
   for (let i = 0; i < n; i++) {
-    let entry;
-    if (i === 1 && (h >>> 20) % 9 === 0) {
-      entry = ASSET_MAP.props.gardenSunflower; // 稀有高杆向日葵点缀（约 1/9 格）
-    } else if (i === 1 && (h >>> 22) % 8 === 0) {
-      entry = ASSET_MAP.props.gardenFlowerBlue; // 蓝紫方花色重，降为稀有（约 1/8 格）
+    let entry, ew, eh;
+    if (!calm && i === 1 && (h >>> 20) % 21 === 0) {
+      entry = ASSET_MAP.props.gardenSunflower; // 约 5% 格一株完整向日葵
+      ew = entry[3]; eh = entry[4];            // ×1 显示：16×32 恰好一竖格，不跨格
     } else {
-      entry = ASSET_MAP.props[GARDEN_FLOWERS[(h >>> (i * 3)) % GARDEN_FLOWERS.length]];
+      entry = ASSET_MAP.props[GARDEN_FLOWERS[(((h >>> (i * 3)) ^ (col * 31 + row * 17)) >>> 0) % GARDEN_FLOWERS.length]];
+      ew = entry[3]; eh = entry[4];            // ×1 显示：≤16px 小花
     }
-    const eh = entry[4] * 2;
-    const ox = 1 + ((h >>> (i * 5 + 3)) % 12);            // 源格内水平偏移 1..12（×2 像素）
-    const ground = TILE - 4 - ((h >>> (i * 7 + 9)) % 6);  // 底边贴地 + 抖动
-    drawEntry(ctx, entry, px + ox * 2, py + ground - eh, entry[3] * 2, eh);
+    const ox = (h >>> (i * 5 + 3)) % (TILE - ew); // 偏移限制在本格内 → 相邻格不重叠
+    const oy = (h >>> (i * 7 + 9)) % (TILE - eh);
+    drawEntry(ctx, entry, px + ox, py + oy, ew, eh);
   }
   // ③ 边界轮廓：北/西/东三边按 hash 间隔叠矮灌木（2/3 概率，避免呆板一排）；南侧留自然入口
   const onEdge = (col === GARDEN_RECT.x1 || col === GARDEN_RECT.x2

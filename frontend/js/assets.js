@@ -43,7 +43,7 @@ export const ASSET_MAP = {
   props: {
     tree: ["@Objects/Basic Grass Biom things 1.png", 20, 1, 24, 31], // 宽冠整树（装饰树用；切割框对齐树形 bbox，避免右冠切平/树底截断/紫杂点）
     sign: ["tileset/tileset.png", 192, 248, 16, 24],   // 木箱替代路牌
-    flower: ["@Objects/Basic Grass Biom things 1.png", 96, 32, 8, 8], // 黄花
+    flower: ["@Objects/Basic Grass Biom things 1.png", 96, 32, 16, 16], // 黄花（完整花朵，原 8×8 切割只含 1/4 花）
     tuft: ["@Objects/Basic Grass Biom things 1.png", 112, 64, 8, 8],  // 绿叶丛
     stone: ["@Objects/Basic Grass Biom things 1.png", 80, 64, 16, 16], // 石块
     bush: ["@Objects/Basic Grass Biom things 1.png", 0, 48, 16, 16],  // 圆灌木
@@ -51,9 +51,8 @@ export const ASSET_MAP = {
     gardenFlowerHeart:  ["@Objects/Basic Grass Biom things 1.png", 0, 36, 12, 8],    // 心形粉花
     gardenFlowerCherry: ["@Objects/Basic Grass Biom things 1.png", 17, 35, 12, 9],   // 樱桃双果花
     gardenFlowerBud:    ["@Objects/Basic Grass Biom things 1.png", 50, 52, 12, 9],   // 小粉花苞
-    gardenFlowerBlue:   ["@Objects/Basic Grass Biom things 1.png", 80, 48, 16, 16],  // 蓝紫方花
-    gardenFlowerRose:   ["@Objects/Basic Grass Biom things 1.png", 96, 48, 16, 16],  // 粉玫瑰
-    gardenFlowerRose2:  ["@Objects/Basic Grass Biom things 1.png", 112, 48, 16, 16], // 玫瑰带叶
+    gardenFlowerRose:   ["@Objects/Basic Grass Biom things 1.png", 96, 48, 16, 16],  // 小粉花+叶
+    gardenFlowerRose2:  ["@Objects/Basic Grass Biom things 1.png", 112, 48, 16, 16], // 粉玫瑰+叶
     gardenSunflower:    ["@Objects/Basic Grass Biom things 1.png", 128, 32, 16, 32], // 高杆向日葵（稀有点缀）
     gardenHedge:        ["@Objects/Basic Grass Biom things 1.png", 32, 64, 32, 16],  // 矮篱笆绿丛（边界点缀）
   },

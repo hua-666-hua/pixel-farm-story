@@ -47,6 +47,15 @@ export const ASSET_MAP = {
     tuft: ["@Objects/Basic Grass Biom things 1.png", 112, 64, 8, 8],  // 绿叶丛
     stone: ["@Objects/Basic Grass Biom things 1.png", 80, 64, 16, 16], // 石块
     bush: ["@Objects/Basic Grass Biom things 1.png", 0, 48, 16, 16],  // 圆灌木
+    // 艾姨的花园花圃花丛（连通域分析定位的切割坐标，见 drawGardenGround）
+    gardenFlowerHeart:  ["@Objects/Basic Grass Biom things 1.png", 0, 36, 12, 8],    // 心形粉花
+    gardenFlowerCherry: ["@Objects/Basic Grass Biom things 1.png", 17, 35, 12, 9],   // 樱桃双果花
+    gardenFlowerBud:    ["@Objects/Basic Grass Biom things 1.png", 50, 52, 12, 9],   // 小粉花苞
+    gardenFlowerBlue:   ["@Objects/Basic Grass Biom things 1.png", 80, 48, 16, 16],  // 蓝紫方花
+    gardenFlowerRose:   ["@Objects/Basic Grass Biom things 1.png", 96, 48, 16, 16],  // 粉玫瑰
+    gardenFlowerRose2:  ["@Objects/Basic Grass Biom things 1.png", 112, 48, 16, 16], // 玫瑰带叶
+    gardenSunflower:    ["@Objects/Basic Grass Biom things 1.png", 128, 32, 16, 32], // 高杆向日葵（稀有点缀）
+    gardenHedge:        ["@Objects/Basic Grass Biom things 1.png", 32, 64, 32, 16],  // 矮篱笆绿丛（边界点缀）
   },
 
   // 三树种整树（视觉定稿，generated/fr_tree_*.png 脚本导出；旧档无 species 按 oak）：

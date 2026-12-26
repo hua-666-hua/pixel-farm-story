@@ -77,6 +77,9 @@ function buildFarm() {
 }
 
 // ===== 村庄（40×30）：青石板路网、杂货店、铁匠铺、广场老槐树、花园、民居、北边路牌、东边树林路牌 =====
+// 艾姨的花园矩形（渲染层画暖亮罩/花丛/边界灌木用；南侧 row=15 与主路重叠即自然入口）
+export const GARDEN_RECT = { x1: 29, y1: 11, x2: 35, y2: 15 };
+
 function buildVillage() {
   const g = makeGrid(40, 30, T.GRASS);
   rect(g, 0, 15, 39, 15, T.ROAD);         // 东西主路
@@ -88,7 +91,7 @@ function buildVillage() {
   rect(g, 14, 11, 19, 14, T.PLAZA);       // 村广场
   g[12][16] = T.TREE;                     // 老槐树
   g[12][17] = T.TREE;
-  rect(g, 29, 11, 35, 15, T.GARDEN);      // 艾姨的花园
+  rect(g, GARDEN_RECT.x1, GARDEN_RECT.y1, GARDEN_RECT.x2, GARDEN_RECT.y2, T.GARDEN); // 艾姨的花园（矩形常量供渲染层画边界）
   g[12][31] = T.TREE;
   g[13][33] = T.TREE;
   rect(g, 3, 20, 5, 22, T.HOUSE);         // 村民住所

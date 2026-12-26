@@ -1,5 +1,5 @@
 // ===== 渲染：贴图渲染（Sunnyside 素材），任一贴图缺失自动回退原色块 =====
-import { TILE, VIEW_W, VIEW_H, TILE_INFO, T, inFarmArea, inGroveArea, getMap } from "./world.js";
+import { TILE, VIEW_W, VIEW_H, TILE_INFO, T, inFarmArea, inGroveArea, getMap, GARDEN_RECT } from "./world.js";
 import { player } from "./player.js";
 import { farm, facingInfo, HOTBAR } from "./farm.js";
 import { npcs, npcNear, npcFavor } from "./npc.js";
@@ -106,7 +106,7 @@ export function draw(ctx, map, night) {
             }
           }
         }
-        if (t === T.GARDEN) drawGardenFlower(ctx, col, row, px, py);
+        if (t === T.GARDEN) drawGardenGround(ctx, col, row, px, py);
         // 农田区地皮辨识（栅栏内部）：偏棕罩色 + 稀疏土点；
         // 已开垦/浇水/种植的叠层在农场层后画，不受影响
         if (map.name === "farm" && inFarmArea(col, row)) {
@@ -287,6 +287,41 @@ function drawTrees(ctx, map, beforePlayer) {
 function drawGardenFlower(ctx, col, row, px, py) {
   const off = ((col * 7 + row * 13) % 3) - 1; // -1..1
   drawEntry(ctx, ASSET_MAP.props.flower, px + 10 + off * 4, py + 8 + off * 3, 16, 16);
+}
+
+// ===== 艾姨的花园花圃（视觉可辨度提升）：暖亮罩 + 确定性 hash 花丛 + 三边灌木轮廓 =====
+// 纯视觉层：不新增实心格、不改碰撞/NPC 日程；位于 tile 循环内 → 季节色罩与夜晚遮罩之下。
+// 南侧 row=GARDEN_RECT.y2 与主路重叠，为自然入口：不画灌木，仅花丛。
+const GARDEN_FLOWERS = ["gardenFlowerHeart", "gardenFlowerCherry", "gardenFlowerBud",
+  "gardenFlowerRose", "gardenFlowerRose2"];
+
+function drawGardenGround(ctx, col, row, px, py) {
+  // ① 偏暖亮花圃罩：整片矩形明显区别于普通草地
+  ctx.fillStyle = "rgba(255, 236, 170, 0.28)";
+  ctx.fillRect(px, py, TILE, TILE);
+  const h = ((col * 73856093) ^ (row * 19349663)) >>> 0; // 每帧一致的确定性散布
+  // ② 花丛密布：每格 2~3 朵，花种/偏移/底边抖动由 hash 各位段派生（源 16px 格 → ×2 贴 TILE）
+  const n = 2 + (h % 2);
+  for (let i = 0; i < n; i++) {
+    let entry;
+    if (i === 1 && (h >>> 20) % 9 === 0) {
+      entry = ASSET_MAP.props.gardenSunflower; // 稀有高杆向日葵点缀（约 1/9 格）
+    } else if (i === 1 && (h >>> 22) % 8 === 0) {
+      entry = ASSET_MAP.props.gardenFlowerBlue; // 蓝紫方花色重，降为稀有（约 1/8 格）
+    } else {
+      entry = ASSET_MAP.props[GARDEN_FLOWERS[(h >>> (i * 3)) % GARDEN_FLOWERS.length]];
+    }
+    const eh = entry[4] * 2;
+    const ox = 1 + ((h >>> (i * 5 + 3)) % 12);            // 源格内水平偏移 1..12（×2 像素）
+    const ground = TILE - 4 - ((h >>> (i * 7 + 9)) % 6);  // 底边贴地 + 抖动
+    drawEntry(ctx, entry, px + ox * 2, py + ground - eh, entry[3] * 2, eh);
+  }
+  // ③ 边界轮廓：北/西/东三边按 hash 间隔叠矮灌木（2/3 概率，避免呆板一排）；南侧留自然入口
+  const onEdge = (col === GARDEN_RECT.x1 || col === GARDEN_RECT.x2
+    || row === GARDEN_RECT.y1 || row === GARDEN_RECT.y2);
+  if (onEdge && row !== GARDEN_RECT.y2 && h % 3 !== 0) {
+    drawEntry(ctx, ASSET_MAP.props.bush, px + 2, py + 6, 28, 28);
+  }
 }
 
 // ===== 树林地面层（M25）：采集物与掉落物（画在人物之下）=====

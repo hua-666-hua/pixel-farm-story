@@ -7,12 +7,12 @@ import { TILE } from "./world.js";
 import { player } from "./player.js";
 import { camera } from "./render.js";
 
-// 栅栏围栏格范围（与 world.js buildFarm 的养殖角栅栏同步；西边 (34,5) 为唯一开口）
-export const ANIMAL_PEN = { x1: 34, y1: 3, x2: 39, y2: 7 };
+// 栅栏围栏格范围（与 world.js buildFarm 的养殖角栅栏同步；北边 (33,13)(34,13) 为主路侧 2 格开口）
+export const ANIMAL_PEN = { x1: 31, y1: 13, x2: 38, y2: 26 };
 
-// 鸡舍：显示 72×72，贴栏内东北角（北栅栏上）；舍门口点为夜晚集合/黎明出现点
-export const COOP = { x: 1168, y: 112, w: 72, h: 72 };   // 世界像素（(36.5,3.5) 起铺 2.25 格）
-const COOP_DOOR = { x: 37 * TILE + 16, y: 6 * TILE - 6 }; // 舍门正下方格内
+// 鸡舍：显示 72×72，贴栏内东北角；舍门口点为夜晚集合/黎明出现点
+export const COOP = { x: 1142, y: 442, w: 72, h: 72 };   // 世界像素（约 (35.7,13.8) 起 2.25 格）
+const COOP_DOOR = { x: 36 * TILE + 22, y: 17 * TILE + 16 }; // 舍门正下方格内
 
 // 栏内可溜达范围（避开栅栏格与鸡舍占地）
 const BOUNDS = {

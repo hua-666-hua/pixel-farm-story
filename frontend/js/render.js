@@ -7,6 +7,7 @@ import { grove, plantTarget } from "./grove.js";
 import { ASSET_MAP, sprite, drawEntry, drawSprite } from "./assets.js";
 import { currentSeason } from "./season.js"; // 任务三：换季色调 + 冬雪（纯展示）
 import { cats, catNear } from "./cats.js"; // 任务七：流浪猫彩蛋（纯客户端装饰，不进存档）
+import { farmAnimals, petNear, ANIMAL_PEN, COOP } from "./farm_animals.js"; // 任务B：养殖角氛围动物
 
 export const camera = { x: 0, y: 0 };
 
@@ -136,6 +137,8 @@ export function draw(ctx, map, night) {
   drawFarmDeco(ctx, map);
   drawNPCs(ctx, map);
   drawCats(ctx, map); // 任务七：流浪猫（非交互装饰，点击喵气泡/夜晚农舍旁睡觉）
+  drawCoop(ctx, map); // 任务B：养殖角鸡舍（栏内东北角，纯视觉）
+  drawFarmAnimals(ctx, map); // 任务B：养殖角鸡牛（无碰撞装饰，靠近可撸/摸）
   drawTrees(ctx, map, true); // 树层（人物脚下方的一半：树画在人物之后）
   if (!panoramaMode) drawPlayer(ctx); // 全景模式（开场画面）不画玩家
   drawTrees(ctx, map, false); // 树层（人物脚上方的一半：树冠遮挡人物）
@@ -239,6 +242,8 @@ function collectTrees(map) {
     if (map.name === "farm" || map.name === "village") {
       for (const d of grove.deco) { // 场景装饰树（静态成年树，随存档持久化）
         if (d.kind === "tree" && (d.map || "farm") === map.name) {
+          if (map.name === "farm" && d.x >= ANIMAL_PEN.x1 && d.x <= ANIMAL_PEN.x2
+            && d.y >= ANIMAL_PEN.y1 && d.y <= ANIMAL_PEN.y2) continue; // 养殖角内不画装饰树
           list.push({ col: d.x, row: d.y, stage: "grown", scale: 1, base: (d.y + 1) * TILE });
         }
       }
@@ -419,6 +424,8 @@ function drawFarmDeco(ctx, map) {
   if (map.name !== "farm" && map.name !== "village") return;
   for (const d of grove.deco) {
     if ((d.map || "farm") !== map.name) continue; // 按所属地图绘制
+    if (map.name === "farm" && d.x >= ANIMAL_PEN.x1 && d.x <= ANIMAL_PEN.x2
+      && d.y >= ANIMAL_PEN.y1 && d.y <= ANIMAL_PEN.y2) continue; // 养殖角内不画 deco（纯视觉跳过，不动数据）
     if (d.kind === "tree") continue; // 装饰树走统一树层（collectTrees）
     const px = d.x * TILE - camera.x;
     const py = d.y * TILE - camera.y;
@@ -882,30 +889,108 @@ function drawCats(ctx, map) {
       ctx.textAlign = "center";
       ctx.fillText("按 E 撸猫", px, py - 18);
     }
-    // 点击/E"喵~"气泡：expression_chat 贴图 + 文字，1 秒淡出
+    // 点击/E"喵~"气泡：expression_chat 贴图 + 文字，1 秒淡出（共用 drawBubble）
     if (cat.bubbleT > 0) {
       ctx.globalAlpha = Math.min(1, cat.bubbleT / 0.35);
-      const bob = Math.round(Math.sin(performance.now() / 300) * 1.5);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
-      ctx.beginPath();
-      ctx.roundRect(px - 26, py - 52 + bob, 52, 22, 8);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(px - 4, py - 30 + bob);
-      ctx.lineTo(px + 8, py - 30 + bob);
-      ctx.lineTo(px + 1, py - 24 + bob);
-      ctx.closePath();
-      ctx.fill();
-      const chatImg = sprite(ASSET_MAP.ui.chat);
-      if (chatImg) {
-        drawSprite(ctx, chatImg, 0, 0, chatImg.naturalWidth, chatImg.naturalHeight,
-          px - 22, py - 50 + bob, 16, 16);
-      }
-      ctx.fillStyle = "#3a4252";
-      ctx.font = "bold 11px 'Microsoft YaHei', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("喵~", px + 5, py - 37 + bob);
+      drawBubble(ctx, px, py, "喵~");
       ctx.globalAlpha = 1;
+    }
+    ctx.textAlign = "start";
+    ctx.restore();
+  }
+}
+
+// 共用叫声气泡（流浪猫/养殖角动物）：白底圆角 + expression_chat 图标 + 文字 + 尾部小三角
+// （sx, sy) 为动物脚底屏幕坐标；淡出节奏由调用方 globalAlpha 控制
+function drawBubble(ctx, sx, sy, text) {
+  const bob = Math.round(Math.sin(performance.now() / 300) * 1.5);
+  const y = sy + bob;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+  ctx.beginPath();
+  ctx.roundRect(sx - 26, y - 52, 52, 22, 8);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(sx - 4, y - 30);
+  ctx.lineTo(sx + 8, y - 30);
+  ctx.lineTo(sx + 1, y - 24);
+  ctx.closePath();
+  ctx.fill();
+  const chatImg = sprite(ASSET_MAP.ui.chat);
+  if (chatImg) {
+    drawSprite(ctx, chatImg, 0, 0, chatImg.naturalWidth, chatImg.naturalHeight,
+      sx - 22, y - 50, 16, 16);
+  }
+  ctx.fillStyle = "#3a4252";
+  ctx.font = "bold 11px 'Microsoft YaHei', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(text, sx + 5, y - 37);
+}
+
+// ===== 养殖角（任务B）：鸡舍贴图 + 鸡牛氛围动物（无碰撞装饰，靠近可撸/摸，点击叫声） =====
+function drawCoop(ctx, map) {
+  if (map.name !== "farm") return;
+  drawEntry(ctx, ASSET_MAP.props.coop, COOP.x - camera.x, COOP.y - camera.y, COOP.w, COOP.h);
+}
+
+function drawFarmAnimals(ctx, map) {
+  if (map.name !== "farm" || panoramaMode) return;
+  const pet = petNear();
+  for (const a of farmAnimals) {
+    if (a.alpha <= 0) continue; // 夜晚已进舍
+    const px = Math.round(a.x - camera.x);
+    const py = Math.round(a.y - camera.y);
+    if (px < -60 || px > VIEW_W + 60 || py < -60 || py > VIEW_H + 60) continue;
+
+    ctx.save();
+    ctx.globalAlpha = a.alpha;
+    // 影子
+    ctx.fillStyle = "rgba(0,0,0,0.2)";
+    ctx.beginPath();
+    ctx.ellipse(px, py + 6, (a.fw * a.scale) / 2 - 2, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const img = sprite(ASSET_MAP.farmAnimalSheets[a.sheet][0]);
+    if (img) {
+      let row = a.rows.walk;
+      let frame = 0;
+      const flip = a.facing === "right"; // 素材原生朝左
+      if (a.moving) {
+        if (a.kind === "cow" && a.facing === "down") row = a.rows.down;
+        else if (a.kind === "cow" && a.facing === "up") row = a.rows.up;
+        frame = Math.floor(a.animT) % a.frames;
+      } else if (a.kind === "chicken" && a.rows.peck !== null) {
+        // 闲时啄食：每 ~5 秒播一次啄食帧（确定性相位，个体错开）
+        const t = (performance.now() / 1000 + (a.x % 7)) % 5;
+        if (t < 1) {
+          row = a.rows.peck;
+          frame = Math.floor(t * 4) % a.frames;
+        }
+      }
+      const w = a.fw * a.scale;
+      const h = a.fh * a.scale;
+      const feetY = py + 8;
+      drawSprite(ctx, img, frame * a.fw, row * a.fh, a.fw, a.fh,
+        px - w / 2, feetY - h, w, h, flip);
+    } else {
+      // 回退：色块动物
+      ctx.fillStyle = a.kind === "cow" ? "#c8b28e" : "#d9704a";
+      const w = a.fw * a.scale * 0.6;
+      ctx.fillRect(px - w / 2, py - w * 0.6, w, w * 0.6);
+    }
+
+    // 玩家靠近："按 E 撸鸡/摸牛"提示（同"按 E 撸猫"样式）
+    if (pet === a) {
+      ctx.fillStyle = "rgba(20, 24, 32, 0.85)";
+      ctx.fillRect(px - 34, py - 30, 68, 15);
+      ctx.fillStyle = "#9ee37d";
+      ctx.font = "12px 'Microsoft YaHei', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(a.hint, px, py - 18);
+    }
+    // 点击/E 叫声气泡："咕咕~"/"哞~"（共用 drawBubble）
+    if (a.bubbleT > 0) {
+      ctx.globalAlpha = a.alpha * Math.min(1, a.bubbleT / 0.35);
+      drawBubble(ctx, px, py, a.cry);
     }
     ctx.textAlign = "start";
     ctx.restore();

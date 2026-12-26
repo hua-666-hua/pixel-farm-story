@@ -5,10 +5,13 @@ export const USE_SPRITES = true;
 
 const BASE = "assets/sunnyside/";
 const SPROUT_BASE = "assets/sprout/";
+const FARMRPG_BASE = "assets/farmrpg/";
 
-// 拼素材绝对路径（供 UI 面板 <img> 使用）；"@xx" 前缀指向 Sprout Lands 素材
+// 拼素材绝对路径（供 UI 面板 <img> 使用）；"@xx"=Sprout Lands，"%xx"=FarmRPG，其余相对 Sunnyside
 export function assetPath(p) {
-  return p.startsWith("@") ? SPROUT_BASE + p.slice(1) : BASE + p;
+  if (p.startsWith("@")) return SPROUT_BASE + p.slice(1);
+  if (p.startsWith("%")) return FARMRPG_BASE + p.slice(1);
+  return BASE + p;
 }
 
 // 立物/装饰/瓦片切割坐标（16px 素材格）
@@ -55,6 +58,8 @@ export const ASSET_MAP = {
     gardenFlowerRose2:  ["@Objects/Basic Grass Biom things 1.png", 112, 48, 16, 16], // 粉玫瑰+叶
     gardenSunflower:    ["@Objects/Basic Grass Biom things 1.png", 128, 32, 16, 32], // 高杆向日葵（稀有点缀）
     gardenHedge:        ["@Objects/Basic Grass Biom things 1.png", 32, 64, 32, 16],  // 矮篱笆绿丛（边界点缀）
+    // 养殖角（氛围动物彩蛋）：Sprout 鸡舍贴图（栏内东北角，72×72 显示）
+    coop: ["@Objects/Free_Chicken_House.png", 0, 0, 48, 48],
   },
 
   // 三树种整树（视觉定稿，generated/fr_tree_*.png 脚本导出；旧档无 species 按 oak）：
@@ -183,6 +188,17 @@ export const ASSET_MAP = {
   // 流浪猫三色表（Sprout 小人调色副本，cats.js 引用；loadSprites 预加载，缺这里会走色块兜底）
   cats: ["@generated/cat_orange.png", "@generated/cat_gray.png", "@generated/cat_white.png"],
 
+  // 养殖角动物表（FarmRPG Farm Animals 原生，帧向左；右向=侧行镜像；详帧结构见 farm_animals.js）
+  // 鸡/雏鸡：16×16 帧 ×4 列，row0=行走 row1=啄食（雏鸡表 row2=鸡蛋不使用）
+  // 牛：32×32 帧 ×4 列，row0=侧面行走 row1=朝下 row2=朝上
+  farmAnimalSheets: {
+    chickenRed:    ["%Farm Animals/Chicken Red.png"],
+    chickenBlonde: ["%Farm Animals/Chicken Blonde  Green.png"],
+    chickYellow:   ["%Farm Animals/Baby Chicken Yellow.png"],
+    cowFemale:     ["%Farm Animals/Female Cow Brown.png"],
+    cowMale:       ["%Farm Animals/Male Cow Brown.png"],
+  },
+
   // 作物 6 阶段（FarmRPG Spring Crops 原生，generated/fr_{name}_00~05.png 脚本生成）
   // 番茄=红果实行、萝卜=白块茎行、土豆=薯块行原生；南瓜=洋葱行调橙副本
   cropKeyOf: { radish: "radish", potato: "potato", tomato: "tomato", pumpkin: "pumpkin" },
@@ -258,6 +274,7 @@ export function loadSprites() {
     makeImage(s.idle[0]);
     makeImage(s.portrait[0]);
   }
+  for (const [file] of Object.values(ASSET_MAP.farmAnimalSheets)) makeImage(file); // 养殖角动物表（任务B）
   for (const f of ASSET_MAP.sprout.waterFrames) makeImage(f[0]);
   for (const b of ASSET_MAP.sprout.pathBoards) makeImage(b[0]);
   for (const f of ASSET_MAP.cats) makeImage(f); // 流浪猫三色表（任务七）

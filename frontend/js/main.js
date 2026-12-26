@@ -743,5 +743,5 @@ initInput();
 loadSprites(); // 贴图异步加载，逐张就绪后渲染自动切换（失败回退色块，不阻塞）
 tryResumeWithToken();
 
-// 调试/自测钩子（控制台可用：__dbg.player / __dbg.farm / __dbg.state）
-window.__dbg = { player, clock, farm, state, world, npcs, grove };
+// 调试/自测钩子（控制台可用：__dbg.player / __dbg.farm / __dbg.state / __dbg.cats）
+window.__dbg = { player, clock, farm, state, world, npcs, grove, cats };

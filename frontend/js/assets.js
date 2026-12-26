@@ -46,10 +46,10 @@ export const ASSET_MAP = {
   props: {
     tree: ["@Objects/Basic Grass Biom things 1.png", 20, 1, 24, 31], // 宽冠整树（装饰树用；切割框对齐树形 bbox，避免右冠切平/树底截断/紫杂点）
     sign: ["tileset/tileset.png", 192, 248, 16, 24],   // 木箱替代路牌
-    flower: ["@Objects/Basic Grass Biom things 1.png", 96, 32, 16, 16], // 黄花（完整花朵，原 8×8 切割只含 1/4 花）
-    tuft: ["@Objects/Basic Grass Biom things 1.png", 112, 64, 8, 8],  // 绿叶丛
-    stone: ["@Objects/Basic Grass Biom things 1.png", 80, 64, 16, 16], // 石块
-    bush: ["@Objects/Basic Grass Biom things 1.png", 0, 48, 16, 16],  // 圆灌木
+    flower: ["@Objects/Basic Grass Biom things 1.png", 97, 37, 12, 8], // 黄花（bbox(99,39,9,5) 外扩；旧框混入花盆右缘）
+    tuft: ["@Objects/Basic Grass Biom things 1.png", 111, 67, 14, 10],  // 绿叶丛（对齐 bbox(112,68,13,9)；旧框偏上只含叶丛上半）
+    stone: ["@Objects/Basic Grass Biom things 1.png", 80, 67, 16, 12], // 石块（对齐 bbox；旧框顶部混入蓝色水壶滴落碎片）
+    bush: ["@Objects/Basic Grass Biom things 1.png", 0, 48, 32, 16],  // 双丛灌木（整只；旧框只切左半=半截"下半身"异物元凶）
     // 艾姨的花园花圃花丛（连通域分析定位的切割坐标，见 drawGardenGround）
     gardenFlowerHeart:  ["@Objects/Basic Grass Biom things 1.png", 0, 36, 12, 8],    // 心形粉花
     gardenFlowerCherry: ["@Objects/Basic Grass Biom things 1.png", 17, 35, 12, 9],   // 樱桃双果花
@@ -284,7 +284,7 @@ export function loadSprites() {
     }
   }
   for (const [file] of Object.values(ASSET_MAP.soil)) makeImage(file);
-  makeImage("crops/ore.png"); // M26 矿石掉落图标（rock 调色副本）
+  makeImage("@generated/ore_rock.png"); // M26 矿石掉落图标（石块 bbox 蓝铜调色副本，替换蓝色袋子旧贴图）
   for (const file of Object.values(ASSET_MAP.ui)) makeImage(file);
 }
 

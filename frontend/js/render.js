@@ -11,6 +11,55 @@ import { farmAnimals, petNear, ANIMAL_PEN, COOP } from "./farm_animals.js"; // �
 
 export const camera = { x: 0, y: 0 };
 
+// ===== 调试工具（任务3）：控制台 __dbgTile(wx, wy) 返回该格及四邻（N/W/E/S）的全部绘制条目 =====
+// 用于渲染异物定位：tile 类型/ground 条目/建筑 spot（含素材切割框）/deco（含素材引用）/
+// 存档树实体/农田土壤态/养殖角动物/流浪猫/采集物。坐标为世界像素。
+function attachDbg() {
+  if (typeof window === "undefined" || window.__dbgTile) return;
+  window.__dbgTile = (wx, wy) => {
+    const map = getMap(player.map);
+    const col = Math.floor(wx / TILE);
+    const row = Math.floor(wy / TILE);
+    const probe = (c, r) => {
+      if (!map.grid[r] || map.grid[r][c] === undefined) return null;
+      const t = map.grid[r][c];
+      const out = { col: c, row: r, tile: Object.keys(T).find(k => T[k] === t) };
+      if (GROUND_KEYS[t]) out.ground = { key: GROUND_KEYS[t], asset: ASSET_MAP.tiles[GROUND_KEYS[t]] };
+      if (t === T.GARDEN) out.groundExtra = "drawGardenGround(暖罩+花丛)";
+      if (t === T.ROAD || t === T.PLAZA || t === T.FIELD) out.groundExtra = "pathBoards 点缀";
+      if (t === T.FENCE) out.fence = "drawFence 连接切片";
+      for (const s of (ASSET_MAP.buildingSpots[player.map] || [])) {
+        const [x1, y1, x2, y2] = s.rect;
+        if (c >= x1 && c <= x2 && r >= y1 && r <= y2) {
+          out.building = { key: s.key, asset: ASSET_MAP.buildings[s.key], spot: s };
+        }
+      }
+      const decoList = [];
+      for (const d of grove.deco) {
+        if ((d.map || "farm") === player.map && d.x === c && d.y === r) {
+          decoList.push({ kind: d.kind, asset: d.kind === "tree" ? ASSET_MAP.props.tree : ASSET_MAP.props[d.kind] || null });
+        }
+      }
+      if (decoList.length) out.deco = decoList;
+      const treesHere = grove.trees.filter(tr => (tr.map || "grove") === player.map && tr.x === c && tr.y === r);
+      if (treesHere.length) out.groveTrees = treesHere.map(tr => ({ stage: tr.stage, species: tr.species || "oak", asset: ASSET_MAP.trees[tr.species || "oak"] }));
+      if (player.map === "farm" && farm.tiles[c + "," + r]) out.farmTile = farm.tiles[c + "," + r];
+      out.animals = farmAnimals.filter(a => Math.floor(a.x / TILE) === c && Math.floor(a.y / TILE) === r && a.alpha > 0)
+        .map(a => ({ id: a.id, x: Math.round(a.x), y: Math.round(a.y), sheet: ASSET_MAP.farmAnimalSheets[a.sheet] }));
+      out.cats = cats.filter(ct => ct.map === player.map && Math.floor(ct.x / TILE) === c && Math.floor(ct.y / TILE) === r)
+        .map(ct => ({ id: ct.id, x: Math.round(ct.x), y: Math.round(ct.y) }));
+      const forageHere = (grove.forage || []).filter(f => f.x === c && f.y === r);
+      if (forageHere.length) out.forage = forageHere;
+      return out;
+    };
+    const res = { map: player.map, center: probe(col, row) };
+    for (const [dx, dy, k] of [[0, -1, "N"], [-1, 0, "W"], [1, 0, "E"], [0, 1, "S"]]) {
+      res[k] = probe(col + dx, row + dy);
+    }
+    return res;
+  };
+}
+
 // ===== 全景模式（任务二）：开场画面背景渲染村庄地图，隐藏玩家 =====
 let panoramaMode = false;
 export function setPanorama(mode) {
@@ -59,6 +108,7 @@ function buildingEntryAt(mapName, col, row) {
 }
 
 export function draw(ctx, map, night) {
+  attachDbg(); // 调试工具挂载（一次性）
   ctx.fillStyle = "#14181f"; // 地图外区域底色
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
@@ -291,7 +341,7 @@ function drawTrees(ctx, map, beforePlayer) {
 // 花园花朵：按格子坐标确定性偏移，避免每帧闪动
 function drawGardenFlower(ctx, col, row, px, py) {
   const off = ((col * 7 + row * 13) % 3) - 1; // -1..1
-  drawEntry(ctx, ASSET_MAP.props.flower, px + 10 + off * 4, py + 8 + off * 3, 16, 16);
+  drawEntry(ctx, ASSET_MAP.props.flower, px + 9 + off * 4, py + 11 + off * 3, 18, 12);
 }
 
 // ===== 艾姨的花园花圃（视觉可辨度提升）：暖亮罩 + 确定性 hash 花丛 + 三边灌木轮廓 =====
@@ -347,7 +397,7 @@ function drawGardenGround(ctx, col, row, px, py) {
   const onEdge = (col === GARDEN_RECT.x1 || col === GARDEN_RECT.x2
     || row === GARDEN_RECT.y1 || row === GARDEN_RECT.y2);
   if (onEdge && row !== GARDEN_RECT.y2 && h % 3 !== 0) {
-    drawEntry(ctx, ASSET_MAP.props.bush, px + 2, py + 6, 28, 28);
+    drawEntry(ctx, ASSET_MAP.props.bush, px, py + 12, 32, 16);
   }
 }
 
@@ -384,8 +434,9 @@ function drawForageIcon(ctx, item, cx, cy) {
     return;
   }
   if (item === "ore") {
-    // 矿石（M26）：rock 像素调色副本偏蓝铜矿色
-    if (drawEntry(ctx, ["crops/ore.png", 0, 0, 10, 10], cx - 10, y - 11, 20, 20)) return;
+    // 矿石（M26）：石块像素调色副本（蓝铜色，generated/ore_rock.png）——
+    // 原 crops/ore.png 实为蓝色袋子贴图，即"蓝色小牌"异物真身
+    if (drawEntry(ctx, ["@generated/ore_rock.png", 0, 0, 16, 12], cx - 10, y - 9, 20, 15)) return;
     ctx.fillStyle = "#6f9ecf";
     ctx.fillRect(cx - 8, y - 7, 16, 9);
     ctx.fillStyle = "#9cc2e8";
@@ -438,8 +489,8 @@ function drawFarmDeco(ctx, map) {
     } else if (d.kind === "flower") {
       drawGardenFlower(ctx, d.x, d.y, px, py);
     } else if (d.kind === "bush") {
-      // 灌木：Sprout 圆灌木贴图；失败回退深浅两层绿色圆丛
-      if (drawEntry(ctx, ASSET_MAP.props.bush, px + 2, py + 6, 28, 28)) continue;
+      // 灌木：Sprout 双丛灌木贴图（整只 32×16，1:1 显示防拉伸变形）；失败回退深浅两层绿色圆丛
+      if (drawEntry(ctx, ASSET_MAP.props.bush, px, py + 12, 32, 16)) continue;
       ctx.fillStyle = "#3e6b34";
       ctx.beginPath();
       ctx.arc(px + 16, py + 20, 11, 0, Math.PI * 2);
@@ -669,7 +720,7 @@ function drawNaturalDirt(ctx, map, col, row, px, py) {
   const flower = ASSET_MAP.props.flower;
   if (!up && h % 3 !== 0) {
     drawEntry(ctx, tuft, px + 3 + (h % 9), py + 1, 10, 8);
-    if (h % 4 === 1) drawEntry(ctx, flower, px + TILE - 15 - (h % 6), py + 2, 12, 12);
+    if (h % 4 === 1) drawEntry(ctx, flower, px + TILE - 15 - (h % 6), py + 3, 12, 8);
   }
   if (!down && (h * 3) % 3 !== 1) {
     drawEntry(ctx, stone, px + 5 + ((h * 3) % 8), py + TILE - 11, 14, 10);

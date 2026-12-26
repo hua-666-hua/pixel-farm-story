@@ -631,7 +631,7 @@ const ACH_ICONS = {
   favor_best: { img: "ui/icons/expression_chat.png" }, // 挚友 → 聊天气泡
   lover: { img: "ui/icons/expression_love.png" },      // 有情人 → 爱心气泡
   first_tree: { bg: ["tileset/tileset.png", 67, 342, 26, 34] }, // 植树人 → 树贴图
-  ore_pickup: { img: "crops/ore.png" },                 // 采矿者 → 矿石
+  ore_pickup: { img: "@generated/ore_rock.png" },        // 采矿者 → 矿石（蓝铜石块副本，替换蓝色袋子旧贴图）
   first_task: { img: "crops/seeds_generic.png" },      // 村里人 → 任务奖励种子
   survive_winter: { cls: "snowflake" },                 // 冬去春来 → 雪花
   all_crops: { img: "crops/pumpkin_05.png" },          // 农人图鉴 → 南瓜
@@ -640,7 +640,7 @@ const ACH_ICONS = {
 function achIconHtml(id) {
   const ic = ACH_ICONS[id];
   if (!ic) return `<span class="ach-icon coin">★</span>`;
-  if (ic.img) return `<span class="ach-icon"><img src="assets/sunnyside/${ic.img}" alt=""></span>`;
+  if (ic.img) return `<span class="ach-icon"><img src="${ic.img.startsWith("@") ? assetPath(ic.img) : "assets/sunnyside/" + ic.img}" alt=""></span>`;
   if (ic.bg) {
     const [u, x, y, w, h] = ic.bg;
     return `<span class="ach-icon"><i class="ach-sprite" style="background-image:url(assets/sunnyside/${u});background-position:-${x}px -${y}px;width:${w}px;height:${h}px"></i></span>`;

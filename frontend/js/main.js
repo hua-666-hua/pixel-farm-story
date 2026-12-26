@@ -1,4 +1,4 @@
-// ===== 入口：登录流程、时钟系统（夜晚停表）、rAF 主循环、睡觉/农田/经济面板接线 =====
+﻿// ===== 入口：登录流程、时钟系统（夜晚停表）、rAF 主循环、睡觉/农田/经济面板接线 =====
 import { getToken, getSave, savePlayerPos, saveToolIndex, clearToken, gameSleep,
          getWorldConfig, shopBuy, shopSell, listTasks, acceptTask,
          deliverTask, upgradeTool, npcChat,
@@ -26,6 +26,7 @@ import { updateSeason } from "./season.js"; // 任务三：季节由天数推导
 import { loadSprites, ASSET_MAP } from "./assets.js";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
+console.log("[main] 版本 t21（若控制台无此行说明浏览器缓存了旧模块，请 Ctrl+F5 强刷）");
 ctx.imageSmoothingEnabled = false; // 像素贴图阶段避免模糊
 
 let running = false;
@@ -180,11 +181,11 @@ function handleE(map) {
   const petD = pet ? Math.hypot(player.x - pet.x, player.y - pet.y) : Infinity;
   if (petD < catD) {
     if (pet) {
-      pet.bubbleT = 1; // 撸鸡/摸牛：叫声气泡 1 秒淡出（与点击命中同款）
+      pet.bubbleT = 1.6; // 撸鸡/摸牛：叫声气泡 1.6 秒淡出（与点击命中同款）
       return;
     }
   } else if (cat) {
-    cat.bubbleT = 1; // 撸猫：喵~ 气泡 1 秒淡出（与点击命中同款）
+    cat.bubbleT = 1.6; // 撸猫：喵~ 气泡 1.6 秒淡出（与点击命中同款）
     return;
   }
   if (groveActionKind()) { // M26：树林拾取/种树 + 农场林角种树/拾取落地物

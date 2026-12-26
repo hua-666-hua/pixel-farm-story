@@ -1,4 +1,4 @@
-// ===== 农场养殖角（任务B）：氛围动物彩蛋（鸡×2 成 + 雏鸡×1，牛×1 成 + 小牛×1） =====
+﻿// ===== 农场养殖角（任务B）：氛围动物彩蛋（鸡×2 成 + 雏鸡×1，牛×1 成 + 小牛×1） =====
 // 定位与流浪猫同级：纯客户端装饰、不进存档、不产蛋产奶、无碰撞、不进对话面板、
 // 无名字无好感度；位置每日重置（夜→昼切换）。
 // 白天栏内小范围溜达（鸡步频快、牛慢，幼体约成体 60%）；夜晚走到鸡舍门口淡出进舍，
@@ -87,7 +87,7 @@ export function initFarmAnimals(canvas) {
       if (a.alpha <= 0.3) continue;
       const half = (a.fw * a.scale) / 2 + 4;
       if (wx >= a.x - half && wx <= a.x + half && wy >= a.y - a.fh * a.scale && wy <= a.y + 10) {
-        a.bubbleT = 1;
+        a.bubbleT = 1.6; // 点击动物叫声气泡（时长与按 E 一致）
         break;
       }
     }
@@ -97,8 +97,8 @@ export function initFarmAnimals(canvas) {
 let lastPeriod = "day";
 
 // 玩家靠近的可交互动物（供渲染提示与按 E；对话面板优先级在 main.js 处理）
-// 半径 56：牛体型大且玩家常隔一格站立，44px 会导致摸牛落到农田分支弹"不是耕地"
-export function petNear(radius = 56) {
+// 半径 64：牛体型大且玩家常隔一格站立，过小会导致摸牛落到农田分支弹"不是耕地"
+export function petNear(radius = 64) {
   let best = null;
   let bestD = radius;
   for (const a of farmAnimals) {

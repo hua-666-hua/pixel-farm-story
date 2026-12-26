@@ -41,7 +41,7 @@ export const ASSET_MAP = {
   // 立物/装饰（[file, sx, sy, sw, sh]）：路牌木箱保留 Sunnyside；花/草丛/石块/灌木换 Sprout。
   // props.tree 仅存档装饰树（farm_deco/village_deco）继续使用；存档树实体按 trees 表三树种绘制
   props: {
-    tree: ["@Objects/Basic Grass Biom things 1.png", 16, 0, 24, 30],  // 宽冠整树（装饰树用）
+    tree: ["@Objects/Basic Grass Biom things 1.png", 20, 1, 24, 31], // 宽冠整树（装饰树用；切割框对齐树形 bbox，避免右冠切平/树底截断/紫杂点）
     sign: ["tileset/tileset.png", 192, 248, 16, 24],   // 木箱替代路牌
     flower: ["@Objects/Basic Grass Biom things 1.png", 96, 32, 8, 8], // 黄花
     tuft: ["@Objects/Basic Grass Biom things 1.png", 112, 64, 8, 8],  // 绿叶丛

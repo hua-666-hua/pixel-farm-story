@@ -3,16 +3,27 @@
 
 1. Sprout Lands —— 作者 Cup Nooble（itch.io 免费素材包）
    - 位置：frontend/assets/sprout/（Tilesets/、Characters/、Objects/ 原包；
-     generated/ 为本项目派生：人物调色副本、湿土、作物六阶段与登记立绘，均由原包切片调色生成）
-   - 用途（第一轮换装）：地表（草地/水面动画/犁地干湿/路净土+木板点缀/栅栏）、
-     玩家与全部 NPC 小人（四向 4 帧行走）、作物六阶段（萝卜/玉米原生，
-     番茄=玉米偏红、南瓜=萝卜偏橙）、植被装饰（树/灌木/石块/花/草丛）
-   - 授权标注（README 顶部）：Assets - Sprout Lands - By : Cup Nooble
+     generated/ 为本项目派生：湿土、浇水对比调参、树/种子图标、建筑拼装等）
+   - 用途：地表（草地/水面动画/犁地干湿/路净土+木板点缀/栅栏）、
+     植被装饰（灌木/石块/花/草丛）、流浪猫彩蛋贴图（小人表三色调色副本）
+   - 授权标注（README 素材区）：Sprout Lands - By : Cup Nooble
 
-2. Sunnyside World —— 作者 aamatniekss（本项目原有主素材包）
+2. 《微型农场RPG》素材包16x16 —— 作者 Maeve Devs
+   （maevedevs.itch.io/farm-rpg）
+   - 位置：frontend/assets/farmrpg/
+   - 用途：人物主贴图（Walk.png 四向行走 / Idle.png 待机 / Portrait.png 立绘，
+     generated/fr_*.png 为玩家与 6 NPC 调色副本）、
+     作物六阶段（Spring Crops.png，南瓜=洋葱行调橙）、
+     枫树整树（Maple Tree.png）、红顶民房（House.png 块件拼装）
+   - 授权标注（README 素材区）：《微型农场RPG》素材包16x16 - By : Maeve Devs
+     （maevedevs.itch.io/farm-rpg）
+
+3. Sunnyside World —— 本项目原有主素材包（爱给网下载）
    - 位置：frontend/assets/sunnyside/
-   - 本轮保留：全部建筑（buildings/）、路牌木箱、矿石图标 crops/ore.png、
-     UI 图标（expression_chat/love 等）
+   - 用途：建筑（商店=玻璃立面/铁匠铺=拱门谷仓/农舍=宽屋/两栋小屋，
+     generated/bld_*.png 为统一调色副本）、橡树整树、
+     路牌木箱、矿石图标、UI 图标（expression_chat/love 等）
+   - 授权标注（README 素材区）：建筑/部分素材 - Sunnyside World（爱给网下载）
 
-生成脚本（一次性，不入库）：调色用 HSV 偏色（按 NPC 主题色：
-皮爷银灰/老刘灰黑/克林红棕/艾姨银白/莉莉金/沈青蓝）。
+派生说明：generated/ 下所有贴图均为以上原包切片/调色/拼装生成
+（PIL HSV 偏色与块件组合，一次性脚本不入库），不含第三方其他素材。

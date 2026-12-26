@@ -559,8 +559,9 @@ export function renderSmithPanel(cfgTool, toolLevels, gold, ctx) {
   });
 }
 
-// ===== 任务日志（J 键，只读）：进行中 / 已完成 =====
+// ===== 任务日志（J 键 / HUD 任务按钮）：可接取 / 进行中 / 已完成 =====
 export function renderJournal(tasks, ctx) {
+  const offered = tasks.filter((t) => t.status === "offered");
   const active = tasks.filter((t) => t.status === "active");
   const done = tasks.filter((t) => t.status === "completed");
   const line = (t) => {
@@ -573,7 +574,13 @@ export function renderJournal(tasks, ctx) {
         : `${ctx.npcName(t.npc_id)} · ${item} ×${t.count} · 已获奖励 ${t.reward_gold} 金币`,
     });
   };
+  const offeredLine = (t) => rowHtml({
+    title: `${t.title}（${ctx.npcName(t.npc_id)}发布）`,
+    sub: `${t.description || ""}需求 ${ctx.itemName(t.item_id)} ×${t.count} · 奖励 ${t.reward_gold} 金币 + ${t.reward_favor} 好感度`,
+  });
   $("panel-body").innerHTML = `<div class="panel-list">`
+    + `<div class="panel-note">— 可接取（${offered.length}）· 找发布村民对话接取 —</div>`
+    + (offered.map(offeredLine).join("") || `<div class="panel-empty">暂无可接任务</div>`)
     + `<div class="panel-note">— 进行中（${active.length}）—</div>`
     + (active.map(line).join("") || `<div class="panel-empty">无进行中任务</div>`)
     + `<div class="panel-note">— 已完成（${done.length}）—</div>`

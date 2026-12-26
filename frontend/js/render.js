@@ -467,9 +467,20 @@ function drawFarmTiles(ctx, map, startCol, endCol, startRow, endRow) {
           ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
         }
         if (t.watered) {
-          // 湿土加深色湿渍，干/湿一眼可辨
-          ctx.fillStyle = "rgba(30, 45, 90, 0.22)";
+          // 湿土加深色湿渍（视觉定稿：深蓝褐罩明显加深）+ 确定性 hash 高光水渍点，
+          // 干/湿一眼可辨；播种浇水格同走本分支（soil 03/04 底 + 同罩）
+          ctx.fillStyle = "rgba(24, 38, 82, 0.42)";
           ctx.fillRect(px, py, TILE, TILE);
+          // 水渍高光点：按 (col,row) hash 确定个数与位置（2~3 个源 2px 点，随格缩放）
+          const h = ((col * 73856093) ^ (row * 19349663)) >>> 0;
+          const k = TILE / 16;
+          ctx.fillStyle = "rgba(188, 212, 255, 0.47)";
+          const n = 2 + ((h >>> 8) % 2);
+          for (let i = 0; i < n; i++) {
+            const wx = 1 + ((h >>> (i * 5)) % 13);
+            const wy = 1 + ((h >>> (i * 5 + 7)) % 13);
+            ctx.fillRect(px + wx * k, py + wy * k, 2 * k, 2 * k);
+          }
         }
         // 耕地退化预警：idle_days ≥ 2 叠加枯草点缀（"再不放着就荒了"）
         if (!t.crop && (t.idle_days || 0) >= 2) {

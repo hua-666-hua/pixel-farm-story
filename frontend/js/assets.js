@@ -155,12 +155,12 @@ export const ASSET_MAP = {
     farmerSheets: {
       player:       { walk: ["@generated/fr_player_walk.png"],       idle: ["@generated/fr_player_idle.png"],       portrait: ["@generated/fr_player_portrait.png"] },
       player_brown: { walk: ["@generated/fr_player_brown_walk.png"], idle: ["@generated/fr_player_brown_idle.png"], portrait: ["@generated/fr_player_brown_portrait.png"] },
-      pi_ye:        { walk: ["@generated/fr_char_pi_ye_walk.png"],    idle: ["@generated/fr_char_pi_ye_idle.png"],    portrait: ["@generated/fr_char_pi_ye_portrait.png"] },
-      lao_liu:      { walk: ["@generated/fr_char_lao_liu_walk.png"],  idle: ["@generated/fr_char_lao_liu_idle.png"],  portrait: ["@generated/fr_char_lao_liu_portrait.png"] },
-      ke_lin:       { walk: ["@generated/fr_char_ke_lin_walk.png"],   idle: ["@generated/fr_char_ke_lin_idle.png"],   portrait: ["@generated/fr_char_ke_lin_portrait.png"] },
+      pi_ye:        { walk: ["@generated/fr_char_pi_ye_walk.png"],    idle: ["@generated/fr_char_pi_ye_idle.png"],    portrait: ["@generated/portrait_pi_ye.png"], portraitFull: true }, // 皮爷爷：AI 生成像素头像（六 NPC 头像风格统一）
+      lao_liu:      { walk: ["@generated/fr_char_lao_liu_walk.png"],  idle: ["@generated/fr_char_lao_liu_idle.png"],  portrait: ["@generated/portrait_lao_liu.png"], portraitFull: true }, // 村长：AI 生成像素头像
+      ke_lin:       { walk: ["@generated/fr_char_ke_lin_walk.png"],   idle: ["@generated/fr_char_ke_lin_idle.png"],   portrait: ["@generated/portrait_ke_lin.png"], portraitFull: true }, // 铁匠：AI 生成像素头像
       ai_yi:        { walk: ["@generated/fr_char_ai_yi_walk.png"],    idle: ["@generated/fr_char_ai_yi_idle.png"],    portrait: ["@generated/portrait_ai_yi.png"], portraitFull: true }, // 园丁奶奶：AI 生成像素头像（原 fr 立绘为男角色调色，形象不符）
       lily:         { walk: ["@generated/fr_char_lily_walk.png"],     idle: ["@generated/fr_char_lily_idle.png"],     portrait: ["@generated/portrait_lily.png"], portraitFull: true }, // 花匠少女：AI 生成像素头像
-      shen_qing:    { walk: ["@generated/fr_char_shen_qing_walk.png"],idle: ["@generated/fr_char_shen_qing_idle.png"],portrait: ["@generated/fr_char_shen_qing_portrait.png"] },
+      shen_qing:    { walk: ["@generated/fr_char_shen_qing_walk.png"],idle: ["@generated/fr_char_shen_qing_idle.png"],portrait: ["@generated/portrait_shen_qing.png"], portraitFull: true }, // 垂钓青年：AI 生成像素头像
     },
 
     // ===== Sprout 小人（猫条目保留，流浪猫系统使用） =====

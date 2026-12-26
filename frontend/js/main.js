@@ -6,6 +6,7 @@ import { getToken, getSave, savePlayerPos, clearToken, gameSleep,
 import { TILE, getMap, entryPos, HOUSE_DOOR } from "./world.js";
 import { player, setPos, update as updatePlayer } from "./player.js";
 import { updateCamera, draw, setPanorama, camera } from "./render.js";
+import { initCats, updateCats } from "./cats.js"; // 任务七：流浪猫彩蛋
 import { initInput, consumePressed, clearPressed } from "./input.js";
 import { initUI, showLogin, showGame, showLobby, updateHud, setPeriod, setDay,
          showSleepModal, isModalOpen, showDayTransition, toast,
@@ -47,6 +48,7 @@ async function loadWorldConfig() {
   }
   for (const n of world.cfg.npcs) world.npcNames[n.npc_id] = n.name;
   initNpcs(world.cfg.npcs); // NPC 走动实体（日程/坐标来自配置）
+  initCats(document.getElementById("game")); // 任务七：流浪猫（客户端随机，点击命中检测挂 canvas）
   setGrowDays(Object.fromEntries(world.cfg.crops.map((c) => [c.crop_id, c.grow_days])));
   // M25 树林物品名（三树种子 + 采集物），供背包/商店/拾取提示显示
   const g = world.cfg.grove || {};
@@ -108,6 +110,7 @@ function loop(now) {
     checkAutoMapSwitch(getMap(player.map)); // 走进出口格自动过图（含防抖）
     updateClock(dt);
     updateNpcs(dt, clock.period); // NPC 踱步/夜晚归所
+    updateCats(dt, clock.period); // 任务七：流浪猫溜达/夜晚回农舍
     updateDayDial(clock.elapsed, clock.period === "night"); // 昼夜转盘传值（重绘节流在 ui 层）
   }
   // 任务二：开场播放期间渲染村庄地图全景（镜头自商店横移至花园循环），隐藏玩家、强制白天光照

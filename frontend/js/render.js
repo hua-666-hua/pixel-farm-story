@@ -6,6 +6,7 @@ import { npcs, npcNear, npcFavor } from "./npc.js";
 import { grove, plantTarget } from "./grove.js";
 import { ASSET_MAP, sprite, drawEntry, drawSprite } from "./assets.js";
 import { currentSeason } from "./season.js"; // 任务三：换季色调 + 冬雪（纯展示）
+import { cats } from "./cats.js"; // 任务七：流浪猫彩蛋（纯客户端装饰，不进存档）
 
 export const camera = { x: 0, y: 0 };
 
@@ -134,6 +135,7 @@ export function draw(ctx, map, night) {
   drawGroveGround(ctx, map);
   drawFarmDeco(ctx, map);
   drawNPCs(ctx, map);
+  drawCats(ctx, map); // 任务七：流浪猫（非交互装饰，点击喵气泡/夜晚农舍旁睡觉）
   drawTrees(ctx, map, true); // 树层（人物脚下方的一半：树画在人物之后）
   if (!panoramaMode) drawPlayer(ctx); // 全景模式（开场画面）不画玩家
   drawTrees(ctx, map, false); // 树层（人物脚上方的一半：树冠遮挡人物）
@@ -766,6 +768,84 @@ function drawNPCs(ctx, map) {
         ctx.font = "bold 10px sans-serif";
         ctx.fillText("♥", px + 12, py - 68 + bob);
       }
+    }
+    ctx.textAlign = "start";
+    ctx.restore();
+  }
+}
+
+// ===== 流浪猫（任务七彩蛋）：Sprout 小人表调色副本，非交互装饰动物 =====
+// 白天在所在地图溜达；夜晚在农舍门口伏着睡觉（头顶 Zzz）；点击弹"喵~"气泡 1 秒淡出。
+// 不碰撞、无名字、不进对话面板；位置纯客户端随机，不进存档。
+const CAT_SEQ = [0, 1, 0, 3]; // 步态：站立-左步-站立-右步
+
+function drawCats(ctx, map) {
+  if (panoramaMode) return;
+  const sp = ASSET_MAP.chars.sprout;
+  for (const cat of cats) {
+    if (cat.map !== map.name) continue;
+    const px = Math.round(cat.x - camera.x);
+    const py = Math.round(cat.y - camera.y);
+    if (px < -40 || px > VIEW_W + 40 || py < -40 || py > VIEW_H + 40) continue;
+
+    ctx.save();
+    // 影子（比人物小一圈）
+    ctx.fillStyle = "rgba(0,0,0,0.2)";
+    ctx.beginPath();
+    ctx.ellipse(px, py + 6, 7, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const img = sprite(cat.sheet);
+    if (img) {
+      const S = 2.5; // 40px 显示高（比村民略小，读作小动物）
+      const row = sp.rows[cat.facing] ?? sp.rows.down;
+      const frame = cat.moving ? CAT_SEQ[Math.floor(cat.animT * sp.walkFps / 10) % 4] : 0;
+      const sx = sp.originX + frame * sp.stride;
+      const sy = sp.originY + row * sp.stride;
+      const feetY = py + 6;
+      drawSprite(ctx, img, sx, sy, sp.frameW, sp.frameH,
+        px - (sp.frameW / 2) * S, feetY - sp.feetInSrc * S,
+        sp.frameW * S, sp.frameH * S, false);
+    } else {
+      // 回退：色块小猫
+      ctx.fillStyle = cat.id === "cat_orange" ? "#e08a3c"
+        : (cat.id === "cat_gray" ? "#9aa4b2" : "#f0ede4");
+      ctx.fillRect(px - 6, py - 6, 12, 12);
+      ctx.fillRect(px - 4, py - 12, 8, 7);
+    }
+
+    // 睡觉：头顶 Zzz 浮动
+    if (cat.state === "sleep") {
+      const bob = Math.sin(performance.now() / 480 + cat.x) * 2;
+      ctx.fillStyle = "rgba(190, 214, 255, 0.9)";
+      ctx.font = "bold 12px 'Microsoft YaHei', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Z z z", px, py - 34 + bob);
+    }
+    // 点击"喵~"气泡：expression_chat 贴图 + 文字，1 秒淡出
+    if (cat.bubbleT > 0) {
+      ctx.globalAlpha = Math.min(1, cat.bubbleT / 0.35);
+      const bob = Math.round(Math.sin(performance.now() / 300) * 1.5);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+      ctx.beginPath();
+      ctx.roundRect(px - 26, py - 52 + bob, 52, 22, 8);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(px - 4, py - 30 + bob);
+      ctx.lineTo(px + 8, py - 30 + bob);
+      ctx.lineTo(px + 1, py - 24 + bob);
+      ctx.closePath();
+      ctx.fill();
+      const chatImg = sprite(ASSET_MAP.ui.chat);
+      if (chatImg) {
+        drawSprite(ctx, chatImg, 0, 0, chatImg.naturalWidth, chatImg.naturalHeight,
+          px - 22, py - 50 + bob, 16, 16);
+      }
+      ctx.fillStyle = "#3a4252";
+      ctx.font = "bold 11px 'Microsoft YaHei', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("喵~", px + 5, py - 37 + bob);
+      ctx.globalAlpha = 1;
     }
     ctx.textAlign = "start";
     ctx.restore();

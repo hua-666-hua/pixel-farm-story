@@ -1,8 +1,8 @@
 // ===== 玩家：位置、朝向、行走动画；帧率无关移动 + 分轴 tile/建筑碰撞 =====
-import { TILE, tileAt, isSolid, getMap } from "./world.js?v=t26";
-import { buildingSolidRects } from "./assets.js?v=t26";
-import { obstacleSolidAt } from "./grove.js?v=t26";
-import { moveAxis } from "./input.js?v=t26";
+import { TILE, tileAt, isSolid, getMap } from "./world.js?v=t27";
+import { buildingSolidRects } from "./assets.js?v=t27";
+import { obstacleSolidAt } from "./grove.js?v=t27";
+import { moveAxis } from "./input.js?v=t27";
 
 export const SPEED = 160; // px/s
 

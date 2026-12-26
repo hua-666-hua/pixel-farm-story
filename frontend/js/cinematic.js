@@ -2,8 +2,8 @@
 // 全部为 DOM 覆盖层 + CSS 动画（css/cinematic.css），不动 Canvas 主循环。
 // 开场播放期间 cinematicActive() 为真，main.js 主循环据此冻结游戏时钟。
 
-import { ASSET_MAP, assetPath } from "./assets.js?v=t26";
-import { saveAppearance, savePlayerName } from "./api.js?v=t26";
+import { ASSET_MAP, assetPath } from "./assets.js?v=t27";
+import { saveAppearance, savePlayerName } from "./api.js?v=t27";
 
 const OPENING_KEY = "cinematic_opening_played";
 const HARVEST_KEY = "cinematic_first_harvest_done";
@@ -128,7 +128,10 @@ export function maybePlayOpening(forceNew = false) {
     const parsed = readName();
     if (!parsed) return; // 非法名字：提示后停留
     const jobs = [
-      saveAppearance(appearance).catch(() => { /* 写入失败不影响进入：首次存档请求会再携带 */ }),
+      saveAppearance(appearance).then(() => {
+        // 行走贴图即时切换：applySave 在开场前已按默认 short 执行，此处补同步
+        window.dispatchEvent(new CustomEvent("appearance:set", { detail: appearance }));
+      }).catch(() => { /* 写入失败不影响进入：首次存档请求会再携带 */ }),
       savePlayerName(parsed.name).then(() => {
         // 即时同步 HUD/面板显示（applySave 已在登录时跑过）
         window.dispatchEvent(new CustomEvent("playername:set", { detail: parsed.name }));

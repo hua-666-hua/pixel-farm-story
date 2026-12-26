@@ -172,14 +172,19 @@ function handleE(map) {
     openChat(npc); // 所有 NPC 统一进入对话面板（面板内可跳转商店/任务/升级）
     return;
   }
+  // 撸猫/撸鸡摸牛：取就近者（此前猫固定优先——夜晚猫回农舍路过养殖角时，
+  // 距离更远的猫会抢走 E，且气泡画在玩家身后被完全遮住，表现为"按 E 摸牛没反应"）
   const cat = catNear(player);
-  if (cat) {
-    cat.bubbleT = 1; // 撸猫：喵~ 气泡 1 秒淡出（与点击命中同款）
-    return;
-  }
   const pet = petNear(player);
-  if (pet) {
-    pet.bubbleT = 1; // 撸鸡/摸牛：叫声气泡 1 秒淡出（与点击命中同款）
+  const catD = cat ? Math.hypot(player.x - cat.x, player.y - cat.y) : Infinity;
+  const petD = pet ? Math.hypot(player.x - pet.x, player.y - pet.y) : Infinity;
+  if (petD < catD) {
+    if (pet) {
+      pet.bubbleT = 1; // 撸鸡/摸牛：叫声气泡 1 秒淡出（与点击命中同款）
+      return;
+    }
+  } else if (cat) {
+    cat.bubbleT = 1; // 撸猫：喵~ 气泡 1 秒淡出（与点击命中同款）
     return;
   }
   if (groveActionKind()) { // M26：树林拾取/种树 + 农场林角种树/拾取落地物

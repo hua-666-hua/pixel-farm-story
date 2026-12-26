@@ -192,6 +192,7 @@ export function draw(ctx, map, night) {
   drawTrees(ctx, map, true); // 树层（人物脚下方的一半：树画在人物之后）
   if (!panoramaMode) drawPlayer(ctx); // 全景模式（开场画面）不画玩家
   drawTrees(ctx, map, false); // 树层（人物脚上方的一半：树冠遮挡人物）
+  flushOverlays(ctx); // 提示条/叫声气泡统一置顶（此前画在玩家之前会被玩家精灵遮挡）
   drawGroveHints(ctx, map);
   drawSeasonTint(ctx); // 任务三：换季全屏色调罩（夜晚遮罩之下）
   if (night) {
@@ -313,7 +314,9 @@ function drawOneTree(ctx, t) {
   const sw = entry[3], sh = entry[4];
   const dh = Math.round(64 * t.scale);
   const dw = Math.round((sw / sh) * 64 * t.scale);
-  const dx = px + Math.round((TILE - dw) / 2);
+  // 相邻树确定性错位（±4px，按格坐标 hash）：两棵竖邻树冠完全对齐时粘连成一团"巨型怪树"
+  const jitter = t.scale >= 1 ? (((t.col * 7 + t.row * 13) % 9) - 4) : 0;
+  const dx = px + Math.round((TILE - dw) / 2) + jitter;
   const dy = py + TILE - dh;
   ctx.save();
   if (t.stage === "old") {
@@ -346,7 +349,7 @@ function drawGardenFlower(ctx, col, row, px, py) {
 
 // ===== 艾姨的花园花圃（视觉可辨度提升）：暖亮罩 + 确定性 hash 花丛 + 三边灌木轮廓 =====
 // 纯视觉层：不新增实心格、不改碰撞/NPC 日程；位于 tile 循环内 → 季节色罩与夜晚遮罩之下。
-// 南侧 row=GARDEN_RECT.y2 与主路重叠，为自然入口：不画灌木，仅花丛。
+// 南界 row=GARDEN_RECT.y2 紧邻主路（不覆盖路面）：南边不画灌木，仅花丛，保持入口敞开。
 // 花丛规范（贴图自查后重写）：每格 1~2 朵、小花 ×1 显示（≤16px）、花种参与 hash 消除矩阵感；
 // 向日葵整株 16×32 恰好一竖格、约 5% 格点缀；NPC 日程站立格及四邻花密度减半。
 const GARDEN_FLOWERS = ["gardenFlowerHeart", "gardenFlowerCherry", "gardenFlowerBud",
@@ -478,6 +481,8 @@ function drawFarmDeco(ctx, map) {
     if ((d.map || "farm") !== map.name) continue; // 按所属地图绘制
     if (map.name === "farm" && d.x >= ANIMAL_PEN.x1 && d.x <= ANIMAL_PEN.x2
       && d.y >= ANIMAL_PEN.y1 && d.y <= ANIMAL_PEN.y2) continue; // 养殖角内不画 deco（纯视觉跳过，不动数据）
+    // 花园格不画 deco（花园扩容后旧档已有 deco 可能落进花园范围，与花丛/边界灌木叠加显乱）
+    if (map.name === "village" && map.grid[d.y][d.x] === T.GARDEN) continue;
     if (d.kind === "tree") continue; // 装饰树走统一树层（collectTrees）
     const px = d.x * TILE - camera.x;
     const py = d.y * TILE - camera.y;
@@ -934,12 +939,7 @@ function drawCats(ctx, map) {
 
     // 玩家靠近：按 E 撸猫提示（与"按 E 拾取"同款样式）
     if (nearCat === cat) {
-      ctx.fillStyle = "rgba(20, 24, 32, 0.85)";
-      ctx.fillRect(px - 30, py - 30, 60, 15);
-      ctx.fillStyle = "#9ee37d";
-      ctx.font = "12px 'Microsoft YaHei', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("按 E 撸猫", px, py - 18);
+      drawHint(ctx, px, py, "按 E 撸猫");
     }
     // 点击/E"喵~"气泡：expression_chat 贴图 + 文字，1 秒淡出（共用 drawBubble）
     if (cat.bubbleT > 0) {
@@ -953,8 +953,42 @@ function drawCats(ctx, map) {
 }
 
 // 共用叫声气泡（流浪猫/养殖角动物）：白底圆角 + expression_chat 图标 + 文字 + 尾部小三角
-// （sx, sy) 为动物脚底屏幕坐标；淡出节奏由调用方 globalAlpha 控制
+// （sx, sy) 为动物脚底屏幕坐标；淡出节奏由调用方 globalAlpha 控制。
+// 气泡改为"收集→玩家绘制后统一置顶"两段式：猫/动物与气泡都画在玩家之前时，
+// 站在玩家身后的猫/动物气泡会被玩家精灵完全遮住（E 按了像没反应），故统一置顶。
+const bubbleQueue = [];
 function drawBubble(ctx, sx, sy, text) {
+  bubbleQueue.push({ sx, sy, text, alpha: ctx.globalAlpha }); // 捕获入队时的淡出透明度
+}
+
+// "按 E 撸猫/摸牛/拾取"提示条：同样置顶（动物在玩家身后时提示条会被玩家精灵遮住一半）
+const hintQueue = [];
+function drawHint(ctx, px, py, text) {
+  hintQueue.push({ px, py, text });
+}
+
+function flushOverlays(ctx) {
+  for (const h of hintQueue) drawOneHint(ctx, h.px, h.py, h.text);
+  hintQueue.length = 0;
+  for (const b of bubbleQueue) {
+    ctx.globalAlpha = b.alpha;
+    drawOneBubble(ctx, b.sx, b.sy, b.text);
+  }
+  bubbleQueue.length = 0;
+  ctx.globalAlpha = 1;
+}
+
+function drawOneHint(ctx, px, py, text) {
+  ctx.fillStyle = "rgba(20, 24, 32, 0.85)";
+  ctx.fillRect(px - 34, py - 30, 68, 15);
+  ctx.fillStyle = "#9ee37d";
+  ctx.font = "12px 'Microsoft YaHei', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(text, px, py - 18);
+  ctx.textAlign = "start";
+}
+
+function drawOneBubble(ctx, sx, sy, text) {
   const bob = Math.round(Math.sin(performance.now() / 300) * 1.5);
   const y = sy + bob;
   ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
@@ -1059,14 +1093,9 @@ function drawFarmAnimals(ctx, map) {
       ctx.fillRect(px - w / 2, py - w * 0.6, w, w * 0.6);
     }
 
-    // 玩家靠近："按 E 撸鸡/摸牛"提示（同"按 E 撸猫"样式）
+    // 玩家靠近："按 E 撸鸡/摸牛"提示（同"按 E 撸猫"样式，置顶绘制防玩家遮挡）
     if (pet === a) {
-      ctx.fillStyle = "rgba(20, 24, 32, 0.85)";
-      ctx.fillRect(px - 34, py - 30, 68, 15);
-      ctx.fillStyle = "#9ee37d";
-      ctx.font = "12px 'Microsoft YaHei', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(a.hint, px, py - 18);
+      drawHint(ctx, px, py, a.hint);
     }
     // 点击/E 叫声气泡："咕咕~"/"哞~"（共用 drawBubble）
     if (a.bubbleT > 0) {

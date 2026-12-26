@@ -26,7 +26,7 @@ import { updateSeason } from "./season.js"; // 任务三：季节由天数推导
 import { loadSprites, ASSET_MAP } from "./assets.js";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
-console.log("[main] 版本 t21（若控制台无此行说明浏览器缓存了旧模块，请 Ctrl+F5 强刷）");
+console.log("[main] 版本 t22（若控制台无此行说明浏览器缓存了旧模块，请 Ctrl+F5 强刷）");
 ctx.imageSmoothingEnabled = false; // 像素贴图阶段避免模糊
 
 let running = false;
@@ -104,7 +104,7 @@ function updateClock(dt) {
 // ===== 主循环 =====
 function loop(now) {
   if (!running) return;
-  const dt = Math.min((now - lastTime) / 1000, 0.1); // 帧率无关，切页签不跳变
+  const dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.1)); // 帧率无关，切页签不跳变；下限 0 防 rAF 时间戳回跳（headless/强帧环境下可出现）导致 alpha/clock 倒退
   lastTime = now;
 
   // 开场演出播放期间时钟冻结（cinematicActive 由 cinematic.js 提供）

@@ -128,10 +128,10 @@ export const ASSET_MAP = {
     scale: 3,
 
     // ===== FarmRPG 农夫（人物主用）：四向行走 6 帧 + 待机 4 帧 + 立绘，帧 32×32 =====
-    // 行序：down(y0) / up(y32) / left(y64)；right = left 行水平翻转
+    // 行序：down(y0) / up(y32) / right(y64)——第三行原生朝右（逐帧确认）；left = right 行水平翻转
     farmer: {
       frameW: 32, frameH: 32, stride: 32,
-      rows: { down: 0, up: 32, left: 64 },
+      rows: { down: 0, up: 32, right: 64 },
       walkFrames: 6, idleFrames: 4,
       feetInSrc: 30,   // 帧内脚底 y（32px 框）
       scale: 2,        // 64px 显示高

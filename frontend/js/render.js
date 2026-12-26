@@ -666,7 +666,7 @@ function drawFacingHighlight(ctx, map) {
 }
 
 // 人物精灵：FarmRPG 农夫（四向行走 6 帧整表 + 调色副本区分角色）
-// down/up 原生行，left 原生行，right = left 行水平翻转；待机用 idle 表第 0 帧
+// down/up/right 原生行（第三行原生朝右），left = right 行水平翻转；待机用 idle 表第 0 帧
 // 返回 false 表示贴图不可用（调用方回退色块小人）
 function drawChar(ctx, x, y, facing, moving, animT, whoId) {
   const cfg = ASSET_MAP.chars;
@@ -674,8 +674,8 @@ function drawChar(ctx, x, y, facing, moving, animT, whoId) {
   const sheets = cfg.farmerSheets[whoId] || cfg.farmerSheets.player;
   const img = sprite(moving ? sheets.walk[0] : sheets.idle[0]);
   if (!img) return false;
-  const flip = facing === "right";
-  const rowY = fm.rows[facing === "right" ? "left" : facing] ?? fm.rows.down;
+  const flip = facing === "left"; // 原生朝右：朝左才翻转
+  const rowY = fm.rows[facing] ?? fm.rows.down;
   const frame = moving ? Math.floor(animT * fm.walkFps / fm.animDiv) % fm.walkFrames : 0;
   const sx = frame * fm.stride;
   const sy = rowY;

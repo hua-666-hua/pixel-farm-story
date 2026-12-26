@@ -2,10 +2,10 @@
 // 纯客户端随机：位置不进存档、每日（夜→昼切换）重置；不碰撞、不进对话面板、无名字无好感。
 // 白天 farm/village/grove 三图各分布一只随机溜达（按 E 撸猫弹"喵~"）；
 // 夜晚走回农场农舍门口，到位后淡出进屋睡觉（次日白天随机点位淡入）。
-import { TILE, getMap, tileAt, isSolid, inFarmArea } from "./world.js?v=t24";
-import { pointInBuilding } from "./assets.js?v=t24";
-import { player } from "./player.js?v=t24";
-import { camera } from "./render.js?v=t24";
+import { TILE, getMap, tileAt, isSolid, inFarmArea } from "./world.js?v=t25";
+import { pointInBuilding } from "./assets.js?v=t25";
+import { player } from "./player.js?v=t25";
+import { camera } from "./render.js?v=t25";
 
 const CAT_DEFS = [
   { id: "cat_orange", sheet: "@generated/cat_orange.png" },

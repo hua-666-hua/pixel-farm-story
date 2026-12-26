@@ -40,9 +40,14 @@ export async function apiFetch(path, { method = "GET", body = null, auth = false
     throw new Error("无法连接服务器，请确认后端已启动");
   }
   if (res.status === 401) {
-    clearToken();
-    window.dispatchEvent(new CustomEvent("auth:unauthorized"));
-    throw new Error("登录已过期");
+    // 登录/注册接口自身的 401 是凭证错误（业务失败），不触发全局登出
+    if (!path.startsWith("/api/auth/")) {
+      clearToken();
+      window.dispatchEvent(new CustomEvent("auth:unauthorized"));
+      throw new Error("登录已过期");
+    }
+    const authErr = await res.json().catch(() => ({}));
+    throw new Error(parseDetail(authErr) || "用户名或密码错误");
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

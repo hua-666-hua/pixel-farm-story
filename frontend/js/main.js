@@ -6,7 +6,7 @@ import { getToken, getSave, savePlayerPos, clearToken, gameSleep,
 import { TILE, getMap, entryPos, HOUSE_DOOR } from "./world.js";
 import { player, setPos, update as updatePlayer } from "./player.js";
 import { updateCamera, draw, setPanorama, camera } from "./render.js";
-import { initCats, updateCats } from "./cats.js"; // 任务七：流浪猫彩蛋
+import { initCats, updateCats, catNear } from "./cats.js"; // 任务七：流浪猫彩蛋
 import { initInput, consumePressed, clearPressed } from "./input.js";
 import { initUI, showLogin, showGame, showLobby, updateHud, setPeriod, setDay,
          showSleepModal, isModalOpen, showDayTransition, toast,
@@ -154,13 +154,18 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-// E 键优先级：NPC 面板 > 树林/农场林角拾取与种树 > 农舍睡觉 > 农田动作
+// E 键优先级：NPC 面板 > 撸猫 > 树林/农场林角拾取与种树 > 农舍睡觉 > 农田动作
 // （地图切换改为走进出口格自动触发，不再按 E）
 function handleE(map) {
   if (isModalOpen()) return; // 面板打开期间禁用对话交互键（防连按重入）
   const npc = npcNear(player);
   if (npc) {
     openChat(npc); // 所有 NPC 统一进入对话面板（面板内可跳转商店/任务/升级）
+    return;
+  }
+  const cat = catNear(player);
+  if (cat) {
+    cat.bubbleT = 1; // 撸猫：喵~ 气泡 1 秒淡出（与点击命中同款）
     return;
   }
   if (groveActionKind()) { // M26：树林拾取/种树 + 农场林角种树/拾取落地物

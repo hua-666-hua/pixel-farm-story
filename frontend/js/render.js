@@ -6,7 +6,7 @@ import { npcs, npcNear, npcFavor } from "./npc.js";
 import { grove, plantTarget } from "./grove.js";
 import { ASSET_MAP, sprite, drawEntry, drawSprite } from "./assets.js";
 import { currentSeason } from "./season.js"; // 任务三：换季色调 + 冬雪（纯展示）
-import { cats } from "./cats.js"; // 任务七：流浪猫彩蛋（纯客户端装饰，不进存档）
+import { cats, catNear } from "./cats.js"; // 任务七：流浪猫彩蛋（纯客户端装饰，不进存档）
 
 export const camera = { x: 0, y: 0 };
 
@@ -774,21 +774,24 @@ function drawNPCs(ctx, map) {
   }
 }
 
-// ===== 流浪猫（任务七彩蛋）：Sprout 小人表调色副本，非交互装饰动物 =====
-// 白天在所在地图溜达；夜晚在农舍门口伏着睡觉（头顶 Zzz）；点击弹"喵~"气泡 1 秒淡出。
+// ===== 流浪猫（任务七彩蛋）：Sprout 小人表调色副本，非战斗装饰动物 =====
+// 白天在所在地图溜达（靠近按 E / 点击弹"喵~"气泡）；夜晚走回农舍门口淡出进屋睡觉。
 // 不碰撞、无名字、不进对话面板；位置纯客户端随机，不进存档。
 const CAT_SEQ = [0, 1, 0, 3]; // 步态：站立-左步-站立-右步
 
 function drawCats(ctx, map) {
   if (panoramaMode) return;
   const sp = ASSET_MAP.chars.sprout;
+  const nearCat = catNear(player);
   for (const cat of cats) {
     if (cat.map !== map.name) continue;
+    if (cat.alpha <= 0) continue; // 已进屋：整体不绘制
     const px = Math.round(cat.x - camera.x);
     const py = Math.round(cat.y - camera.y);
     if (px < -40 || px > VIEW_W + 40 || py < -40 || py > VIEW_H + 40) continue;
 
     ctx.save();
+    ctx.globalAlpha = cat.alpha;
     // 影子（比人物小一圈）
     ctx.fillStyle = "rgba(0,0,0,0.2)";
     ctx.beginPath();
@@ -814,15 +817,16 @@ function drawCats(ctx, map) {
       ctx.fillRect(px - 4, py - 12, 8, 7);
     }
 
-    // 睡觉：头顶 Zzz 浮动
-    if (cat.state === "sleep") {
-      const bob = Math.sin(performance.now() / 480 + cat.x) * 2;
-      ctx.fillStyle = "rgba(190, 214, 255, 0.9)";
-      ctx.font = "bold 12px 'Microsoft YaHei', sans-serif";
+    // 玩家靠近：按 E 撸猫提示（与"按 E 拾取"同款样式）
+    if (nearCat === cat) {
+      ctx.fillStyle = "rgba(20, 24, 32, 0.85)";
+      ctx.fillRect(px - 30, py - 30, 60, 15);
+      ctx.fillStyle = "#9ee37d";
+      ctx.font = "12px 'Microsoft YaHei', sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("Z z z", px, py - 34 + bob);
+      ctx.fillText("按 E 撸猫", px, py - 18);
     }
-    // 点击"喵~"气泡：expression_chat 贴图 + 文字，1 秒淡出
+    // 点击/E"喵~"气泡：expression_chat 贴图 + 文字，1 秒淡出
     if (cat.bubbleT > 0) {
       ctx.globalAlpha = Math.min(1, cat.bubbleT / 0.35);
       const bob = Math.round(Math.sin(performance.now() / 300) * 1.5);

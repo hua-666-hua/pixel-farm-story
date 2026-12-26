@@ -172,6 +172,9 @@ export const ASSET_MAP = {
     },
   },
 
+  // 流浪猫三色表（Sprout 小人调色副本，cats.js 引用；loadSprites 预加载，缺这里会走色块兜底）
+  cats: ["@generated/cat_orange.png", "@generated/cat_gray.png", "@generated/cat_white.png"],
+
   // 作物 6 阶段（FarmRPG Spring Crops 原生，generated/fr_{name}_00~05.png 脚本生成）
   // 番茄=红果实行、萝卜=白块茎行、土豆=薯块行原生；南瓜=洋葱行调橙副本
   cropKeyOf: { radish: "radish", potato: "potato", tomato: "tomato", pumpkin: "pumpkin" },
@@ -249,6 +252,7 @@ export function loadSprites() {
   }
   for (const f of ASSET_MAP.sprout.waterFrames) makeImage(f[0]);
   for (const b of ASSET_MAP.sprout.pathBoards) makeImage(b[0]);
+  for (const f of ASSET_MAP.cats) makeImage(f); // 流浪猫三色表（任务七）
   for (let i = 0; i < 6; i++) {
     for (const name of new Set(Object.values(ASSET_MAP.cropKeyOf))) {
       makeImage(`@generated/crops/fr_${name}_0${i}.png`);

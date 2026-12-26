@@ -1,9 +1,9 @@
-// ===== 流浪猫彩蛋（任务七）：3 只非交互装饰猫（Sprout 小人表调色副本） =====
+// ===== 流浪猫彩蛋（任务七）：3 只非战斗装饰猫（Sprout 小人表调色副本） =====
 // 纯客户端随机：位置不进存档、每日（夜→昼切换）重置；不碰撞、不进对话面板、无名字无好感。
-// 白天 farm/village/grove 三图各分布一只随机溜达；夜晚全部回到农场农舍门口附近
-// 停下"睡觉"（头顶 Zzz）；鼠标点击弹"喵~"气泡 1 秒淡出。
+// 白天 farm/village/grove 三图各分布一只随机溜达（按 E 撸猫弹"喵~"）；
+// 夜晚走回农场农舍门口，到位后淡出进屋睡觉（次日白天随机点位淡入）。
 import { TILE, getMap, tileAt, isSolid, inFarmArea } from "./world.js";
-import { pointInBuilding, sprite, drawSprite, ASSET_MAP } from "./assets.js";
+import { pointInBuilding } from "./assets.js";
 import { player } from "./player.js";
 import { camera } from "./render.js";
 
@@ -17,8 +17,9 @@ const NIGHT = "night";
 
 export const cats = [];
 
-// 夜晚睡觉点：农舍门口（HOUSE_DOOR = (31,8) 格中心）附近三处草格
+// 夜晚进屋点：农舍门口（HOUSE_DOOR = (31,8) 格中心）附近三处草格，走到位后淡出进屋
 const SLEEP_SPOTS = [[30, 8], [32, 8], [33, 8]];
+const FADE_SPEED = 1.5; // 进屋淡出速率（透明度/秒，与 NPC 一致）
 
 function tileCenter(col, row) {
   return { x: col * TILE + TILE / 2, y: row * TILE + TILE / 2 };
@@ -77,6 +78,7 @@ function rollDay() {
     cat.bubbleT = 0;
     cat.moving = false;
     cat.facing = "down";
+    cat.alpha = 1;
   }
 }
 
@@ -86,7 +88,7 @@ export function initCats(canvas) {
   for (const def of CAT_DEFS) {
     cats.push({ ...def, map: "farm", x: 0, y: 0, tx: 0, ty: 0,
       moving: false, animT: 0, facing: "down", waitT: 0,
-      state: "stroll", bubbleT: 0, lastPeriod: "day" });
+      state: "stroll", bubbleT: 0, alpha: 1, lastPeriod: "day" });
   }
   rollDay();
   canvas.addEventListener("click", (e) => {
@@ -105,12 +107,24 @@ export function initCats(canvas) {
   });
 }
 
+// 玩家附近可撸的猫（同图、在场、44px 内）——E 键互动入口（main.js handleE）
+export function catNear(p, radius = 44) {
+  let best = null;
+  let bestD = radius;
+  for (const cat of cats) {
+    if (cat.map !== p.map || cat.alpha < 0.5) continue;
+    const d = Math.hypot(p.x - cat.x, p.y - cat.y);
+    if (d <= bestD) { best = cat; bestD = d; }
+  }
+  return best;
+}
+
 let lastPeriod = "day";
 
 export function updateCats(dt, period) {
   if (period !== lastPeriod) {
     if (period === NIGHT) {
-      // 夜晚：全部回农场农舍门口，走到位后停下睡觉
+      // 夜晚：全部回农场农舍门口，走到位后淡出"进屋睡觉"
       for (let i = 0; i < cats.length; i++) {
         const [col, row] = SLEEP_SPOTS[i % SLEEP_SPOTS.length];
         const c = tileCenter(col, row);
@@ -134,7 +148,14 @@ export function updateCats(dt, period) {
   }
   for (const cat of cats) {
     if (cat.bubbleT > 0) cat.bubbleT = Math.max(0, cat.bubbleT - dt);
-    if (cat.state === "sleep") { cat.moving = false; continue; }
+    if (cat.state === "sleep") {
+      // 到门口：淡出进屋（alpha→0 后不再绘制，次日白天随机点位淡入）
+      cat.moving = false;
+      cat.alpha = Math.max(0, cat.alpha - FADE_SPEED * dt);
+      if (cat.alpha <= 0) cat.state = "indoors";
+      continue;
+    }
+    if (cat.state === "indoors") continue;
     const dx = cat.tx - cat.x;
     const dy = cat.ty - cat.y;
     const dist = Math.hypot(dx, dy);
@@ -147,9 +168,9 @@ export function updateCats(dt, period) {
       cat.facing = Math.abs(dx) > Math.abs(dy)
         ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
     } else if (cat.state === "toSleep") {
-      cat.state = "sleep"; // 到位：伏着不动，头顶 Zzz
+      cat.state = "sleep"; // 到门口：转身进屋（淡出）
       cat.moving = false;
-      cat.facing = "down";
+      cat.facing = "up";
     } else {
       cat.moving = false;
       cat.waitT -= dt;

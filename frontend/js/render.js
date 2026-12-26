@@ -322,13 +322,13 @@ function refreshGardenCalmTiles() {
 
 function drawGardenGround(ctx, col, row, px, py) {
   // ① 偏暖亮花圃罩：整片矩形明显区别于普通草地
-  ctx.fillStyle = "rgba(255, 236, 170, 0.28)";
+  ctx.fillStyle = "rgba(255, 236, 170, 0.32)";
   ctx.fillRect(px, py, TILE, TILE);
   if (gardenCalmTiles.size === 0) refreshGardenCalmTiles();
   const calm = gardenCalmTiles.has(`${col},${row}`);
   const h = (((col * 73856093) ^ (row * 19349663)) >>> 0) ^ ((col * 31 + row * 17) << 8);
-  // ② 花丛：每格 1~2 朵（日程格只 1 朵）；花种/偏移由 hash+花种交叉派生，无 Math.random
-  const n = calm ? 1 : 1 + (h % 2);
+  // ② 花海密度：每格 2~4 朵（日程格减半只 1~2 朵）；花种参与 hash 消除矩阵感
+  const n = calm ? 1 + (h % 2) : 2 + (h % 3);
   for (let i = 0; i < n; i++) {
     let entry, ew, eh;
     if (!calm && i === 1 && (h >>> 20) % 21 === 0) {
@@ -338,8 +338,9 @@ function drawGardenGround(ctx, col, row, px, py) {
       entry = ASSET_MAP.props[GARDEN_FLOWERS[(((h >>> (i * 3)) ^ (col * 31 + row * 17)) >>> 0) % GARDEN_FLOWERS.length]];
       ew = entry[3]; eh = entry[4];            // ×1 显示：≤16px 小花
     }
-    const ox = (h >>> (i * 5 + 3)) % (TILE - ew); // 偏移限制在本格内 → 相邻格不重叠
-    const oy = (h >>> (i * 7 + 9)) % (TILE - eh);
+    // 允许 ±2px 相邻格轻交叠营造花海感（canvas 不裁切，单朵花不会被格边裁切）
+    const ox = ((h >>> (i * 5 + 3)) % (TILE - ew + 5)) - 2;
+    const oy = ((h >>> (i * 7 + 9)) % (TILE - eh + 5)) - 2;
     drawEntry(ctx, entry, px + ox, py + oy, ew, eh);
   }
   // ③ 边界轮廓：北/西/东三边按 hash 间隔叠矮灌木（2/3 概率，避免呆板一排）；南侧留自然入口

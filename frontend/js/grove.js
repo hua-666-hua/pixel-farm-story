@@ -2,11 +2,11 @@
 // 树实体带 map 字段（"grove"=树林 / "farm"=农场林角，旧存档缺省按 "grove"），
 // 生命周期/掉落逻辑后端共用一套；本模块负责两块区域的碰撞、拾取与种树交互，
 // 另承载 farm 地图空白装饰（farm_deco）的碰撞数据。
-import { TILE, getMap, inGroveArea, inFarmGroveArea, tileAt, T } from "./world.js?v=t31";
-import { player } from "./player.js?v=t31";
-import { grovePickup, grovePlant } from "./api.js?v=t31";
-import { HOTBAR, farm, itemCount, setInventory, updateHotbarFor } from "./farm.js?v=t31";
-import { toast } from "./ui.js?v=t31";
+import { TILE, getMap, inGroveArea, inFarmGroveArea, tileAt, T } from "./world.js?v=t32";
+import { player } from "./player.js?v=t32";
+import { grovePickup, grovePlant } from "./api.js?v=t32";
+import { HOTBAR, farm, itemCount, setInventory, updateHotbarFor } from "./farm.js?v=t32";
+import { toast } from "./ui.js?v=t32";
 
 export const grove = {
   trees: [],   // [{id,map,species,x,y,stage,sapling_stage,days_in_stage,life_left}]（species 旧档缺省按 oak）

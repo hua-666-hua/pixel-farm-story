@@ -127,8 +127,6 @@ function buildGrove() {
     g[row][28] = T.TREE;
     g[row][29] = T.TREE;
   }
-  rect(g, 8, 7, 12, 7, T.DIRT);           // 林间土径点缀
-  rect(g, 17, 12, 22, 12, T.DIRT);
   g[10][0] = T.SIGN;                      // 西边路牌 → 村庄（树墙上的路口）
   g[10][1] = T.ROAD;
   g[10][2] = T.ROAD;

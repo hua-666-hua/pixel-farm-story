@@ -1,13 +1,13 @@
 // ===== 渲染：贴图渲染（Sunnyside 素材），任一贴图缺失自动回退原色块 =====
-import { TILE, VIEW_W, VIEW_H, TILE_INFO, T, inFarmArea, inGroveArea, getMap, GARDEN_RECT } from "./world.js?v=t32";
-import { player } from "./player.js?v=t32";
-import { farm, facingInfo, HOTBAR } from "./farm.js?v=t32";
-import { npcs, npcNear, npcFavor } from "./npc.js?v=t32";
-import { grove, plantTarget } from "./grove.js?v=t32";
-import { ASSET_MAP, sprite, drawEntry, drawSprite } from "./assets.js?v=t32";
-import { currentSeason } from "./season.js?v=t32"; // 任务三：换季色调 + 冬雪（纯展示）
-import { cats, catNear } from "./cats.js?v=t32"; // 任务七：流浪猫彩蛋（纯客户端装饰，不进存档）
-import { farmAnimals, ANIMAL_PEN, COOP } from "./farm_animals.js?v=t32"; // 任务B：养殖角氛围动物
+import { TILE, VIEW_W, VIEW_H, TILE_INFO, T, inFarmArea, inGroveArea, getMap, GARDEN_RECT } from "./world.js?v=t33";
+import { player } from "./player.js?v=t33";
+import { farm, facingInfo, HOTBAR } from "./farm.js?v=t33";
+import { npcs, npcNear, npcFavor } from "./npc.js?v=t33";
+import { grove, plantTarget } from "./grove.js?v=t33";
+import { ASSET_MAP, sprite, drawEntry, drawSprite } from "./assets.js?v=t33";
+import { currentSeason } from "./season.js?v=t33"; // 任务三：换季色调 + 冬雪（纯展示）
+import { cats, catNear } from "./cats.js?v=t33"; // 任务七：流浪猫彩蛋（纯客户端装饰，不进存档）
+import { farmAnimals, ANIMAL_PEN, COOP } from "./farm_animals.js?v=t33"; // 任务B：养殖角氛围动物
 
 export const camera = { x: 0, y: 0 };
 
@@ -276,7 +276,10 @@ function collectTrees(map) {
   for (let row = 0; row < map.h; row++) {
     for (let col = 0; col < map.w; col++) {
       if (map.grid[row][col] === T.TREE) {
-        list.push({ col, row, stage: "grown", scale: 1, base: (row + 1) * TILE });
+        // 静态树瓦片（树林树墙/老槐树/花园树）与存档树统一用三树种贴图（确定性混排，
+        // 原先走 props.tree 旧圆冠素材，与农场/村庄的树观感割裂）
+        const species = ["oak", "maple", "sprout"][(col * 7 + row * 13) % 3];
+        list.push({ col, row, stage: "grown", scale: 1, species, base: (row + 1) * TILE });
       }
     }
   }

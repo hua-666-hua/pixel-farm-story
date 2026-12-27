@@ -55,21 +55,22 @@ function rect(grid, x1, y1, x2, y2, t) {
   }
 }
 
-// ===== 农场（40×30）：西侧小河、农田区（与后端 farm_area 2..17×2..9 对齐，木栅栏围边）、农舍、南边路牌 =====
+// ===== 农场（40×30）：西侧小河、农田区（与后端 farm_area 4..19×2..9 对齐，木栅栏围边）、农舍、南边路牌 =====
+// 农田整体右移 2 格（原西栅栏 col1 与小河 col0..1 重叠，栅栏插进河里）
 function buildFarm() {
   const g = makeGrid(40, 30, T.GRASS);
   rect(g, 0, 0, 1, 29, T.WATER);          // 西侧小河
-  rect(g, 2, 2, 17, 9, T.FIELD);          // 农田区（可开垦范围与后端一致）
+  rect(g, 4, 2, 19, 9, T.FIELD);          // 农田区（可开垦范围与后端一致）
   rect(g, 30, 4, 33, 7, T.HOUSE);         // 农舍（内有床，后续睡觉用）
   rect(g, 2, 11, 34, 11, T.ROAD);         // 横向小路（南移一行，为农田南栅栏腾位）
   rect(g, 20, 11, 20, 29, T.ROAD);        // 纵向小路通向南边路牌
-  // 农田木栅栏：北/西/东三边 + 南边（南段正对主路留 3 格入口缺口 cols 8..10）
-  rect(g, 1, 1, 18, 1, T.FENCE);
-  rect(g, 1, 2, 1, 10, T.FENCE);
-  rect(g, 18, 2, 18, 10, T.FENCE);
-  rect(g, 1, 10, 7, 10, T.FENCE);
-  rect(g, 11, 10, 18, 10, T.FENCE);
-  rect(g, 19, 5, 19, 5, T.DIRT);          // 泥土点缀（原 (18,5)-(19,5)，东栅栏占位后保留东侧）
+  // 农田木栅栏：北/西/东三边 + 南边（南段缺口 cols 10..12，对齐主路入口）
+  rect(g, 3, 1, 20, 1, T.FENCE);
+  rect(g, 3, 2, 3, 10, T.FENCE);
+  rect(g, 20, 2, 20, 10, T.FENCE);
+  rect(g, 3, 10, 9, 10, T.FENCE);
+  rect(g, 13, 10, 20, 10, T.FENCE);
+  rect(g, 22, 5, 22, 5, T.DIRT);          // 泥土点缀（原 (19,5)，农田右移后挪出可垦区）
   rect(g, 22, 14, 23, 15, T.DIRT);
   rect(g, 10, 14, 11, 15, T.DIRT);
   g[29][20] = T.SIGN;                     // 南边路牌 → 村庄
@@ -172,8 +173,8 @@ export function tileAt(map, col, row) {
   return map.grid[row][col];
 }
 
-// 农田可开垦范围（与后端 farm_area 2..17 × 2..9 一致）
-export const FARM_AREA = { x1: 2, y1: 2, x2: 17, y2: 9 };
+// 农田可开垦范围（与后端 farm_area 4..19 × 2..9 一致；右移 2 格避开西边小河）
+export const FARM_AREA = { x1: 4, y1: 2, x2: 19, y2: 9 };
 
 // 树林区域（与后端 grove.area 一致；树/采集物/种树都限制在此范围内）
 export const GROVE_AREA = { x1: 4, y1: 3, x2: 25, y2: 16 };

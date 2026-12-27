@@ -1,7 +1,7 @@
 // ===== NPC：走动实体（日程/坐标来自 world config），白天踱步/巡逻、夜晚归所后淡出 =====
 // 配色比玩家（#3b6fd9）更醒目；panel/extra 为按 E 对话面板里的功能入口
-import { TILE, getMap, tileAt, isSolid } from "./world.js?v=t30";
-import { pointInBuilding } from "./assets.js?v=t30";
+import { TILE, getMap, tileAt, isSolid } from "./world.js?v=t31";
+import { pointInBuilding } from "./assets.js?v=t31";
 
 const META = {
   pi_ye:  { color: "#f2c14e", panel: "shop",  extraLabel: "打开商店" },

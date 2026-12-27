@@ -1,13 +1,13 @@
 // ===== 渲染：贴图渲染（Sunnyside 素材），任一贴图缺失自动回退原色块 =====
-import { TILE, VIEW_W, VIEW_H, TILE_INFO, T, inFarmArea, inGroveArea, getMap, GARDEN_RECT } from "./world.js?v=t30";
-import { player } from "./player.js?v=t30";
-import { farm, facingInfo, HOTBAR } from "./farm.js?v=t30";
-import { npcs, npcNear, npcFavor } from "./npc.js?v=t30";
-import { grove, plantTarget } from "./grove.js?v=t30";
-import { ASSET_MAP, sprite, drawEntry, drawSprite } from "./assets.js?v=t30";
-import { currentSeason } from "./season.js?v=t30"; // 任务三：换季色调 + 冬雪（纯展示）
-import { cats, catNear } from "./cats.js?v=t30"; // 任务七：流浪猫彩蛋（纯客户端装饰，不进存档）
-import { farmAnimals, ANIMAL_PEN, COOP } from "./farm_animals.js?v=t30"; // 任务B：养殖角氛围动物
+import { TILE, VIEW_W, VIEW_H, TILE_INFO, T, inFarmArea, inGroveArea, getMap, GARDEN_RECT } from "./world.js?v=t31";
+import { player } from "./player.js?v=t31";
+import { farm, facingInfo, HOTBAR } from "./farm.js?v=t31";
+import { npcs, npcNear, npcFavor } from "./npc.js?v=t31";
+import { grove, plantTarget } from "./grove.js?v=t31";
+import { ASSET_MAP, sprite, drawEntry, drawSprite } from "./assets.js?v=t31";
+import { currentSeason } from "./season.js?v=t31"; // 任务三：换季色调 + 冬雪（纯展示）
+import { cats, catNear } from "./cats.js?v=t31"; // 任务七：流浪猫彩蛋（纯客户端装饰，不进存档）
+import { farmAnimals, ANIMAL_PEN, COOP } from "./farm_animals.js?v=t31"; // 任务B：养殖角氛围动物
 
 export const camera = { x: 0, y: 0 };
 

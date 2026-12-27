@@ -41,7 +41,7 @@ def new_user():
 
 def grow_radishes(token, tiles_y=2, count=10):
     """在农田区种 count 个萝卜并收获（2 个游戏日）：返回背包中的萝卜数量。"""
-    xs = list(range(2, 2 + count))
+    xs = list(range(4, 4 + count))  # 农田区右移后 x1=4（farm_area 4..19×2..9）
     for x in xs:
         r = _post("/api/farm/till", token, map="farm", x=x, y=tiles_y)
         assert r.status_code == 200, f"开垦失败 {r.text}"

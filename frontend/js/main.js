@@ -2,31 +2,31 @@
 import { getToken, getSave, savePlayerPos, saveToolIndex, clearToken, gameSleep,
          getWorldConfig, shopBuy, shopSell, listTasks, acceptTask,
          deliverTask, upgradeTool, npcChat,
-         listSaves, selectSave, deleteSave } from "./api.js?v=t28";
-import { TILE, getMap, entryPos, HOUSE_DOOR } from "./world.js?v=t28";
-import { player, setPos, update as updatePlayer } from "./player.js?v=t28";
-import { updateCamera, draw, setPanorama, camera, setPlayerAppearance } from "./render.js?v=t28";
-import { initCats, updateCats, catNear, cats } from "./cats.js?v=t28"; // 任务七：流浪猫彩蛋
-import { initFarmAnimals, updateFarmAnimals } from "./farm_animals.js?v=t28"; // 任务B：养殖角氛围动物
-import { initInput, consumePressed, clearPressed } from "./input.js?v=t28";
+         listSaves, selectSave, deleteSave } from "./api.js?v=t29";
+import { TILE, getMap, entryPos, HOUSE_DOOR } from "./world.js?v=t29";
+import { player, setPos, update as updatePlayer } from "./player.js?v=t29";
+import { updateCamera, draw, setPanorama, camera, setPlayerAppearance } from "./render.js?v=t29";
+import { initCats, updateCats, catNear, cats } from "./cats.js?v=t29"; // 任务七：流浪猫彩蛋
+import { initFarmAnimals, updateFarmAnimals } from "./farm_animals.js?v=t29"; // 任务B：养殖角氛围动物
+import { initInput, consumePressed, clearPressed } from "./input.js?v=t29";
 import { initUI, showLogin, showGame, showLobby, updateHud, setPeriod, setDay,
          showSleepModal, isModalOpen, showDayTransition, toast,
          setGold, setPlayerName, setSleepyHint, openPanel, closePanel, refreshPanel,
          renderShopPanel, renderTaskPanel, renderSmithPanel, renderJournal,
          renderBackpackPanel, renderChatPanel, renderGiftPanel,
          renderAchievementsPanel, renderTaskTracker,
-         showFaintOverlay, hideFaintOverlay, spawnFadeIn, initDayDial, updateDayDial } from "./ui.js?v=t28";
+         showFaintOverlay, hideFaintOverlay, spawnFadeIn, initDayDial, updateDayDial } from "./ui.js?v=t29";
 import { HOTBAR, farm, setTilesFromSave, setInventory, setToolLevels, selectTool,
-         tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js?v=t28";
-import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs, setNpcFavor, setNpcFavorOne } from "./npc.js?v=t28";
-import { grove, setGroveFromSave, groveActionKind, tryGroveAction } from "./grove.js?v=t28";
+         tryFarmAction, itemCount, updateHotbarFor, setGrowDays } from "./farm.js?v=t29";
+import { npcs, initNpcs, updateNpcs, npcNear, setOfferedNpcs, setNpcFavor, setNpcFavorOne } from "./npc.js?v=t29";
+import { grove, setGroveFromSave, groveActionKind, tryGroveAction } from "./grove.js?v=t29";
 import { maybePlayOpening, cinematicActive, playLevelUpCinematic, panoramaCamera,
-         playAchievementQueue } from "./cinematic.js?v=t28";
-import { updateSeason } from "./season.js?v=t28"; // 任务三：季节由天数推导（纯展示）
-import { loadSprites, ASSET_MAP } from "./assets.js?v=t28";
+         playAchievementQueue } from "./cinematic.js?v=t29";
+import { updateSeason } from "./season.js?v=t29"; // 任务三：季节由天数推导（纯展示）
+import { loadSprites, ASSET_MAP } from "./assets.js?v=t29";
 
 const ctx = document.getElementById("game").getContext("2d", { alpha: false });
-console.log("[main] 版本 t28（若控制台无此行说明浏览器缓存了旧模块，请 Ctrl+F5 强刷）");
+console.log("[main] 版本 t29（若控制台无此行说明浏览器缓存了旧模块，请 Ctrl+F5 强刷）");
 ctx.imageSmoothingEnabled = false; // 像素贴图阶段避免模糊
 
 let running = false;
@@ -565,6 +565,16 @@ function openSmithPanel() {
 }
 
 // ===== 存档应用 =====
+// 好感点数 → {points, level, level_name}（阈值取世界配置 favor_levels，与后端 GET /api/favor 同规则）
+function favorInfo(points) {
+  const levels = (world.cfg && world.cfg.favor_levels) || [];
+  let cur = levels[0] || { level: 1, name: "陌生", threshold: 0 };
+  for (const lv of levels) {
+    if (points >= lv.threshold) cur = lv;
+  }
+  return { points, level: cur.level, level_name: cur.name };
+}
+
 function applySave(save) {
   state.gold = save.gold;
   setGold(save.gold);
@@ -581,6 +591,11 @@ function applySave(save) {
   setInventory(save.inventory);
   setToolLevels(save.tool_levels);
   setNpcFavor(save.favor); // NPC 好感 → 头顶爱心气泡
+  // 对话面板好感初始化：读档即显示真实好感档位（此前面板初始显示 0/陌生，说过话才刷新）
+  chat.favor = {};
+  for (const [npcId, points] of Object.entries(save.favor || {})) {
+    chat.favor[npcId] = favorInfo(points);
+  }
   // 手持槽索引读档：越界或非法值一律钳制映射到空手槽（HOTBAR 末位），旧档 0~8 原义不变
   const handIdx = HOTBAR.length - 1;
   const idx = Number.isInteger(save.tool_index) ? save.tool_index : -1;

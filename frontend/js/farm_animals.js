@@ -3,9 +3,9 @@
 // 无名字无好感度；位置每日重置（夜→昼切换）。
 // 白天栏内小范围溜达（鸡步频快、牛慢，幼体约成体 60%）；夜晚走到鸡舍门口淡出进舍，
 // 黎明在舍门口淡入。住址固定，无流浪猫的跨图长途路线。
-import { TILE } from "./world.js?v=t33";
-import { player } from "./player.js?v=t33";
-import { camera } from "./render.js?v=t33";
+import { TILE } from "./world.js?v=t34";
+import { player } from "./player.js?v=t34";
+import { camera } from "./render.js?v=t34";
 
 // 栅栏围栏格范围（与 world.js buildFarm 的养殖角栅栏同步；北边 (33,13)(34,13) 为主路侧 2 格开口）
 export const ANIMAL_PEN = { x1: 31, y1: 13, x2: 38, y2: 26 };

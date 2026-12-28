@@ -1,9 +1,9 @@
 // ===== 种植闭环：手持栏、面向格动作、乐观更新与回滚 =====
-import { TILE, getMap, inFarmArea } from "./world.js?v=t33";
-import { player } from "./player.js?v=t33";
-import { farmAction } from "./api.js?v=t33";
-import { toast, updateHotbar, isModalOpen } from "./ui.js?v=t33";
-import { playFirstHarvestBanner } from "./cinematic.js?v=t33";
+import { TILE, getMap, inFarmArea } from "./world.js?v=t34";
+import { player } from "./player.js?v=t34";
+import { farmAction } from "./api.js?v=t34";
+import { toast, updateHotbar, isModalOpen } from "./ui.js?v=t34";
+import { playFirstHarvestBanner } from "./cinematic.js?v=t34";
 
 // 手持栏（数字键 1-9 工具/种子 + 数字键 0 空手，共 10 槽）：空手槽固定追加在末尾，
 // 旧存档 toolIndex 0~8 与原槽位一一对应不变，越界索引读档时钳制到空手槽（见 applySave 调用方）
